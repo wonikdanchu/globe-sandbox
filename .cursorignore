@@ -1,0 +1,4 @@
+www/data/*.geojson
+www/data/*.json
+www/textures/*
+www/vendor/*

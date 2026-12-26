@@ -1,0 +1,16 @@
+{
+  "name": "globe-sandbox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Infinity Local Canvas globe prototype — vanilla HTML/JS + globe.gl",
+  "scripts": {
+    "dev": "npx --yes serve -l 4173 www",
+    "vendor:globe": "node -e \"const fs=require('fs');const path=require('path');const src=path.join('node_modules','globe.gl','dist','globe.gl.min.js');const destDir=path.join('www','vendor');fs.mkdirSync(destDir,{recursive:true});fs.copyFileSync(src,path.join(destDir,'globe.gl.min.js'));console.log('vendored',src,'->',path.join(destDir,'globe.gl.min.js'));\""
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "globe.gl": "^2.46.2"
+  }
+}
