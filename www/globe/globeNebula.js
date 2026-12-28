@@ -493,6 +493,7 @@
     var expandRequestCode = "";
     var resizeObserver = null;
     var globe = null;
+    var freeRotate = null;
     var textureImage = null;
     var textureImagePromise = null;
     var flatTimer = null;
@@ -898,6 +899,186 @@
       if (!globe || !globe.controls) return;
       var controls = globe.controls();
       if (controls) controls.enabled = !!enabled;
+      if (!enabled && freeRotate) freeRotate.stop();
+    }
+
+    function createFreeRotate(controls) {
+      var camera = globe.camera();
+      var Vec3 = camera.position.constructor;
+      var Quat = camera.quaternion.constructor;
+      var origin = new Vec3(0, 0, 0);
+      var north = new Vec3(0, 1, 0);
+      var view = new Vec3();
+      var lastView = camera.position.clone().normalize();
+      var right = new Vec3();
+      var east = new Vec3();
+      var facing = 1;
+      var northUp = new Vec3();
+      var turn = new Quat();
+      var pointers = {};
+      var pointerCount = 0;
+      var dragId = null;
+      var pendingX = 0;
+      var pendingY = 0;
+      var flight = null;
+      var orbitUpdate = controls.update;
+
+      function orthogonalize() {
+        view.copy(camera.position).normalize();
+        camera.up.addScaledVector(view, -camera.up.dot(view));
+        if (camera.up.lengthSq() < 1e-10) {
+          camera.up.set(0, 0, 1).addScaledVector(view, -view.z);
+        }
+        camera.up.normalize();
+      }
+
+      function computeNorthUp() {
+        northUp.copy(north).addScaledVector(view, -north.dot(view));
+        if (northUp.lengthSq() < 1e-8) northUp.copy(camera.up);
+        northUp.normalize();
+        return northUp;
+      }
+
+      function currentRoll() {
+        var base = computeNorthUp();
+        right.crossVectors(base, view).normalize();
+        return Math.atan2(camera.up.dot(right), camera.up.dot(base));
+      }
+
+      function rotateBy(dx, dy) {
+        var height = (controls.domElement && controls.domElement.clientHeight) || container.clientHeight || 480;
+        var scale = (Math.PI * 2 * controls.rotateSpeed) / height;
+        orthogonalize();
+        if (dx) {
+          east.crossVectors(north, view);
+          if (east.lengthSq() > 1e-6) {
+            right.crossVectors(camera.up, view);
+            facing = right.dot(east) < 0 ? -1 : 1;
+          }
+          turn.setFromAxisAngle(north, -dx * scale * facing);
+          camera.position.applyQuaternion(turn);
+          camera.up.applyQuaternion(turn);
+          orthogonalize();
+        }
+        if (dy) {
+          right.crossVectors(camera.up, view).normalize();
+          turn.setFromAxisAngle(right, -dy * scale);
+          camera.position.applyQuaternion(turn);
+          camera.up.applyQuaternion(turn);
+          orthogonalize();
+        }
+        lastView.copy(view);
+      }
+
+      function followView() {
+        view.copy(camera.position).normalize();
+        if (lastView.distanceToSquared(view) > 1e-14) {
+          turn.setFromUnitVectors(lastView, view);
+          camera.up.applyQuaternion(turn);
+          lastView.copy(view);
+        }
+        orthogonalize();
+      }
+
+      function applyFlightRoll() {
+        if (!flight) return;
+        var t = flight.duration > 0 ? Math.min(1, (Date.now() - flight.start) / flight.duration) : 1;
+        var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        var base = computeNorthUp();
+        camera.up.copy(base).applyAxisAngle(view, -flight.roll * (1 - eased));
+        if (t >= 1) flight = null;
+      }
+
+      function update(deltaTime) {
+        followView();
+        if (pendingX || pendingY) {
+          var stepX = pendingX * controls.dampingFactor;
+          var stepY = pendingY * controls.dampingFactor;
+          pendingX -= stepX;
+          pendingY -= stepY;
+          if (Math.abs(pendingX) < 0.01) pendingX = 0;
+          if (Math.abs(pendingY) < 0.01) pendingY = 0;
+          rotateBy(stepX, stepY);
+        }
+        applyFlightRoll();
+        var changed = orbitUpdate.call(controls, deltaTime);
+        followView();
+        camera.lookAt(origin);
+        return changed;
+      }
+
+      function onDown(event) {
+        if (destroyed || !controls.enabled) return;
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        if (!pointers[event.pointerId]) pointerCount++;
+        pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+        dragId = pointerCount === 1 ? event.pointerId : null;
+        if (pointerCount > 1) {
+          pendingX = 0;
+          pendingY = 0;
+        }
+      }
+
+      function onMove(event) {
+        var point = pointers[event.pointerId];
+        if (!point) return;
+        if (event.pointerType === "mouse" && event.buttons === 0) {
+          onUp(event);
+          return;
+        }
+        var dx = event.clientX - point.x;
+        var dy = event.clientY - point.y;
+        point.x = event.clientX;
+        point.y = event.clientY;
+        if (dragId !== event.pointerId || !controls.enabled || (!dx && !dy)) return;
+        flight = null;
+        pendingX += dx;
+        pendingY += dy;
+      }
+
+      function onUp(event) {
+        if (!pointers[event.pointerId]) return;
+        delete pointers[event.pointerId];
+        pointerCount = Math.max(0, pointerCount - 1);
+        dragId = pointerCount === 1 ? Number(Object.keys(pointers)[0]) : null;
+      }
+
+      function stop() {
+        pointers = {};
+        pointerCount = 0;
+        dragId = null;
+        pendingX = 0;
+        pendingY = 0;
+      }
+
+      orthogonalize();
+      controls.enableRotate = false;
+      controls.update = update;
+      ui.stage.addEventListener("pointerdown", onDown);
+      global.addEventListener("pointermove", onMove);
+      global.addEventListener("pointerup", onUp);
+      global.addEventListener("pointercancel", onUp);
+      global.addEventListener("blur", stop);
+
+      return {
+        stop: stop,
+        fly: function (resetNorth, duration) {
+          pendingX = 0;
+          pendingY = 0;
+          followView();
+          flight = resetNorth ? { roll: currentRoll(), start: Date.now(), duration: duration } : null;
+        },
+        dispose: function () {
+          stop();
+          flight = null;
+          ui.stage.removeEventListener("pointerdown", onDown);
+          global.removeEventListener("pointermove", onMove);
+          global.removeEventListener("pointerup", onUp);
+          global.removeEventListener("pointercancel", onUp);
+          global.removeEventListener("blur", stop);
+          controls.update = orbitUpdate;
+        }
+      };
     }
 
     function resetFlatView() {
@@ -1261,7 +1442,7 @@
       return Math.sqrt(dx * dx + dy * dy);
     }
 
-    function confirmCountryLocate(code, silent) {
+    function confirmCountryLocate(code, silent, resetNorth) {
       var next = normalizeCode(code);
       if (!next) return;
       clearSingleTapTimer();
@@ -1273,6 +1454,7 @@
       refreshPolygons();
       var country = countryFocus(next);
       if (globe) {
+        if (freeRotate) freeRotate.fly(!!resetNorth, 700);
         globe.pointOfView({
           lat: country.lat,
           lng: country.lng,
@@ -1565,7 +1747,7 @@
     function focusCountry(code) {
       var country = lookupCountry(code);
       if (!country || !globe) return;
-      confirmCountryLocate(country.isoA2, false);
+      confirmCountryLocate(country.isoA2, false, true);
     }
 
     function hideResults() {
@@ -1777,6 +1959,10 @@
       }
 
       globe.pointOfView({ lat: 22, lng: 18, altitude: FOCUS_ALTITUDE }, 0);
+      if (controls && typeof globe.camera === "function") {
+        controls.update();
+        freeRotate = createFreeRotate(controls);
+      }
       globe.onZoom(function (pov) {
         syncMicroOutlineVisibility(pov);
       });
@@ -1892,6 +2078,10 @@
           resizeObserver = null;
         } else {
           global.removeEventListener("resize", resize);
+        }
+        if (freeRotate) {
+          freeRotate.dispose();
+          freeRotate = null;
         }
         if (globe) {
           try { if (globe.pauseAnimation) globe.pauseAnimation(); } catch (e1) {}
