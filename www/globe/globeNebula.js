@@ -222,8 +222,88 @@
     globe: svgIcon('<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4c2.4 2.6 2.4 13.4 0 16"/><path d="M12 4c-2.4 2.6-2.4 13.4 0 16"/>')
   };
 
+  function seededRandom(seed) {
+    var value = seed >>> 0;
+    return function () {
+      value = (value + 0x6d2b79f5) >>> 0;
+      var t = value;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function drawSpaceBackground(canvas, width, height) {
+    if (!canvas || !width || !height) return;
+    var ratio = pixelRatio();
+    var pixelWidth = Math.round(width * ratio);
+    var pixelHeight = Math.round(height * ratio);
+    if (canvas.width === pixelWidth && canvas.height === pixelHeight && canvas.__ilcDrawn) return;
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    canvas.__ilcDrawn = true;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+    var span = Math.max(width, height);
+    var base = ctx.createLinearGradient(0, 0, width, height);
+    base.addColorStop(0, "#03050c");
+    base.addColorStop(0.55, "#050a16");
+    base.addColorStop(1, "#020308");
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, width, height);
+
+    var rand = seededRandom(20261228);
+    var nebulae = [
+      { x: 0.12, y: 0.22, r: 0.42, color: "52, 86, 170", alpha: 0.16 },
+      { x: 0.88, y: 0.74, r: 0.46, color: "96, 58, 150", alpha: 0.13 },
+      { x: 0.78, y: 0.14, r: 0.3, color: "30, 120, 140", alpha: 0.1 },
+      { x: 0.18, y: 0.86, r: 0.32, color: "70, 60, 140", alpha: 0.1 }
+    ];
+    for (var n = 0; n < nebulae.length; n++) {
+      var cloud = nebulae[n];
+      for (var k = 0; k < 5; k++) {
+        var cx = cloud.x * width + (rand() - 0.5) * cloud.r * span * 0.7;
+        var cy = cloud.y * height + (rand() - 0.5) * cloud.r * span * 0.5;
+        var cr = cloud.r * span * (0.35 + rand() * 0.45);
+        var glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr);
+        glow.addColorStop(0, "rgba(" + cloud.color + ", " + (cloud.alpha * 0.6) + ")");
+        glow.addColorStop(0.5, "rgba(" + cloud.color + ", " + (cloud.alpha * 0.22) + ")");
+        glow.addColorStop(1, "rgba(" + cloud.color + ", 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(cx - cr, cy - cr, cr * 2, cr * 2);
+      }
+    }
+
+    var tints = ["255, 255, 255", "255, 255, 255", "200, 220, 255", "255, 236, 210", "190, 205, 255"];
+    var count = Math.min(900, Math.max(180, Math.round((width * height) / 2600)));
+    var stars = seededRandom(4173);
+    for (var i = 0; i < count; i++) {
+      var x = stars() * width;
+      var y = stars() * height;
+      var size = stars();
+      var radius = size > 0.97 ? 1.1 + stars() * 0.5 : 0.35 + size * 0.6;
+      var alpha = 0.25 + stars() * 0.6;
+      var tint = tints[Math.floor(stars() * tints.length)];
+      if (radius > 1.05) {
+        var halo = ctx.createRadialGradient(x, y, 0, x, y, radius * 4);
+        halo.addColorStop(0, "rgba(" + tint + ", 0.35)");
+        halo.addColorStop(1, "rgba(" + tint + ", 0)");
+        ctx.fillStyle = halo;
+        ctx.fillRect(x - radius * 4, y - radius * 4, radius * 8, radius * 8);
+        alpha = 0.95;
+      }
+      ctx.fillStyle = "rgba(" + tint + ", " + alpha.toFixed(2) + ")";
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function createUi(root) {
     root.innerHTML =
+      '<canvas class="ilc-globe-space" data-ilc-space="1" aria-hidden="true"></canvas>' +
       '<div class="ilc-globe-stage" data-ilc-stage="1"></div>' +
       '<div class="ilc-globe-flat" data-ilc-flat="1">' +
         '<canvas data-ilc-flat-canvas="1"></canvas>' +
@@ -259,6 +339,7 @@
       "</div>";
 
     return {
+      space: root.querySelector("[data-ilc-space]"),
       stage: root.querySelector("[data-ilc-stage]"),
       flat: root.querySelector("[data-ilc-flat]"),
       flatCanvas: root.querySelector("[data-ilc-flat-canvas]"),
@@ -620,9 +701,11 @@
     }
 
     function resize() {
-      if (!globe || destroyed) return;
+      if (destroyed) return;
       var width = container.clientWidth || global.innerWidth || 320;
       var height = container.clientHeight || global.innerHeight || 480;
+      drawSpaceBackground(ui.space, width, height);
+      if (!globe) return;
       globe.width(width).height(height);
       applyPixelRatio();
       if (ui.flat.classList.contains("is-open") && state.selectedCountryCode) {
@@ -1646,7 +1729,7 @@
       var GlobeCtor = global.Globe;
       globe = new GlobeCtor(ui.stage);
       globe
-        .backgroundColor("#05070a")
+        .backgroundColor("rgba(0, 0, 0, 0)")
         .showAtmosphere(true)
         .atmosphereColor("#d5e4f0")
         .atmosphereAltitude(0.18)
@@ -1747,6 +1830,7 @@
 
     rebuildCountryIndex();
     bindUi();
+    resize();
 
     Promise.all([
       probeTexture(state.satelliteTextureUrl),
