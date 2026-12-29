@@ -38,6 +38,43 @@ function bucketKey(lat: number, lng: number): string {
   return `${lat.toFixed(4)},${lng.toFixed(4)}`;
 }
 
+async function fallbackCountryFromTimeZone(): Promise<string> {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!timeZone) return "";
+  const response = await fetch("/data/global-internet-nodes.json");
+  const nodes = (await response.json()) as Array<{ tz?: string; isoA2?: string }>;
+  if (!Array.isArray(nodes)) return "";
+  const counts = new Map<string, number>();
+  let best = "";
+  let bestCount = 0;
+  for (const node of nodes) {
+    if (!node || node.tz !== timeZone || !node.isoA2) continue;
+    const code = node.isoA2.toUpperCase();
+    const next = (counts.get(code) || 0) + 1;
+    counts.set(code, next);
+    if (next > bestCount) {
+      best = code;
+      bestCount = next;
+    }
+  }
+  return best;
+}
+
+async function resolveCountryCode(): Promise<string> {
+  try {
+    const response = await fetch("/api/geo", { cache: "no-store" });
+    const geo = (await response.json()) as GeoResponse;
+    if (geo.available && geo.countryCode) return geo.countryCode;
+  } catch {
+    // Fall through to the browser timezone when geo is unavailable.
+  }
+  try {
+    return await fallbackCountryFromTimeZone();
+  } catch {
+    return "";
+  }
+}
+
 export function usePresence() {
   const [dots, setDots] = useState<PresenceDot[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -87,20 +124,21 @@ export function usePresence() {
 
     async function start() {
       setStatus("locating");
-      const response = await fetch("/api/geo", { cache: "no-store" });
-      const geo = (await response.json()) as GeoResponse;
+      const countryCode = await resolveCountryCode();
       if (cancelled) return;
-      if (!geo.available || !geo.countryCode) {
+      if (!countryCode) {
         setStatus("unavailable");
         return;
       }
 
-      location = buildSnappedLocation(geo.countryCode, sessionKey);
+      location = buildSnappedLocation(countryCode, sessionKey);
       if (!location) {
         setStatus("unavailable");
         return;
       }
       joinedAt = Date.now();
+      setDots([{ lat: location.lat, lng: location.lng, count: 1, hasSelf: true }]);
+      setTotalCount(1);
 
       if (!supabase) {
         setStatus("offline");

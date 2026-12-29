@@ -133,6 +133,7 @@ export default function GlobeHost() {
       <div id="ilc-globe-host" ref={hostRef} />
       <div className="ilc-presence-badge" aria-live="polite">
         <span className="ilc-presence-badge-dot" />
+        <span>내 위치</span>
         <span>현재 접속 {totalCount}</span>
         <span className="ilc-rhythm-badge-dot" />
         <span>{layerMode === "airports" ? "주요 공항 · 현지 시각" : layerMode === "infra" ? "해저케이블 거점 · 현지 시각" : "주요 도시 · 현지 시각"}</span>

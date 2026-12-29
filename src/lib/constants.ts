@@ -1,3 +1,3 @@
 export const PRESENCE_CHANNEL = "globe-sandbox:presence";
-export const LIVE_DOT_COLOR = "#F2B45A";
-export const SELF_RING_COLOR = "#FDE68A";
+export const SELF_DOT_COLOR = "#EF4444";
+export const OTHER_PRESENCE_DOTS = "green";

@@ -9,8 +9,11 @@
   var DEFAULT_AIRPORT_NODES = "./data/airports-nodes.json";
   var INTERNET_ALTITUDE = 0.004;
   var MICRO_ALTITUDE = 0.0045;
-  var PRESENCE_ALTITUDE = 0.007;
-  var RING_ALTITUDE_GAP = 0.001;
+  var SELF_DOT_COLOR = "#EF4444";
+  var OTHER_PRESENCE_DOTS = "green";
+  var PRESENCE_SELF_RENDER_ORDER = 5;
+  var MY_LOCATION_DOT_CSS_PX = 5.2;
+  var START_GEO_TIMEOUT_MS = 1400;
   var NIGHT_RADIUS_SCALE = 1.004;
   var RHYTHM_ACTIVE = "#22F57E";
   var RHYTHM_TRANSITION = "#1CD970";
@@ -25,7 +28,6 @@
   var RHYTHM_PIXEL_MIN = 1.8;
   var RHYTHM_PIXEL_MAX = 2.6;
   var RHYTHM_CLUSTER_PIXEL_MAX = 5.2;
-  var PRESENCE_PIXEL = 7;
   var BLEND_NORMAL = 1;
   var BLEND_ADDITIVE = 2;
   var MICRO_TZ = {
@@ -543,6 +545,13 @@
     var singleTapTimer = null;
     var previewCountryCode = "";
     var pinTapHandled = false;
+    var tapSelectedRhythmNode = false;
+    var POINT_TAP_CAMERA = "keep-everything";
+    var hasUserInteracted = false;
+    var startCountryApplied = false;
+    var startCountry = null;
+    var startGeoTimer = 0;
+    var startGeoSettled = false;
     var isMapExpanded = false;
     var expandRequestCode = "";
     var resizeObserver = null;
@@ -585,6 +594,8 @@
     var contextCanvas = null;
     var pinTexture = null;
     var presenceMaterials = null;
+    var presenceSelfPoints = null;
+    var presenceOtherPoints = null;
     var selectedCityId = "";
     var microRhythmVisible = false;
     var textureImage = null;
@@ -984,53 +995,117 @@
       obj.quaternion.setFromUnitVectors(axis, normal);
     }
 
+    function presencePointSize() {
+      var band = rhythmClusterBand || clusterBandForAltitude(globe && globe.pointOfView ? (globe.pointOfView() || {}).altitude : FOCUS_ALTITUDE);
+      var px = rhythmPixelSize(1, 1) * rhythmBandZoom(band);
+      return Math.max(1.2, px) * rhythmPixelRatio();
+    }
+
+    function ensurePresenceMaterials() {
+      if (presenceMaterials) return presenceMaterials;
+      var ctors = ensurePointCtors();
+      var sample = findMapTexture();
+      if (!ctors || !sample || !sample.constructor) return null;
+      var otherCore = OTHER_PRESENCE_DOTS === "amber" ? "rgba(255,236,196,1)" : "rgba(220,255,232,1)";
+      var otherBody = OTHER_PRESENCE_DOTS === "amber" ? "rgba(242,180,90,1)" : "rgba(34,245,126,1)";
+      presenceMaterials = {
+        self: makeSelfPointsMaterial(ctors, makeRhythmTexture(sample, "rgba(255,214,214,1)", "rgba(239,68,68,1)"), RHYTHM_ACTIVE_OPACITY),
+        other: makeRhythmPointsMaterial(ctors, makeRhythmTexture(sample, otherCore, otherBody), RHYTHM_ACTIVE_OPACITY)
+      };
+      return presenceMaterials;
+    }
+
+    function ensurePresencePoints() {
+      if (presenceSelfPoints && presenceOtherPoints) return true;
+      var ctors = ensurePointCtors();
+      var materials = ensurePresenceMaterials();
+      if (!ctors || !materials || !globe || typeof globe.scene !== "function") return false;
+      if (!presenceOtherPoints) {
+        presenceOtherPoints = new ctors.Points(new ctors.BufferGeometry(), materials.other);
+        presenceOtherPoints.raycast = function () {};
+        presenceOtherPoints.frustumCulled = false;
+        presenceOtherPoints.renderOrder = 3;
+        presenceOtherPoints.visible = false;
+        presenceOtherPoints.userData = { capacity: 0, count: 0, presence: "other" };
+        globe.scene().add(presenceOtherPoints);
+      }
+      if (!presenceSelfPoints) {
+        presenceSelfPoints = new ctors.Points(new ctors.BufferGeometry(), materials.self);
+        presenceSelfPoints.raycast = function () {};
+        presenceSelfPoints.frustumCulled = false;
+        presenceSelfPoints.renderOrder = PRESENCE_SELF_RENDER_ORDER;
+        presenceSelfPoints.visible = false;
+        presenceSelfPoints.userData = { capacity: 0, count: 0, presence: "self" };
+        globe.scene().add(presenceSelfPoints);
+      }
+      return true;
+    }
+
+    function selfPresencePointSize() {
+      return MY_LOCATION_DOT_CSS_PX * rhythmPixelRatio();
+    }
+
+    function fillPresencePoints(points, dots, size) {
+      var ctors = ensurePointCtors();
+      if (!ctors || !points) return;
+      var count = dots.length;
+      var capacity = Math.max(count, points.userData.capacity || 0, 1);
+      var geometry = points.geometry;
+      var positions = geometry.getAttribute("position");
+      var sizes = geometry.getAttribute("pointSize");
+      if (!positions || !sizes || positions.count < capacity) {
+        var nextPositions = new Float32Array(capacity * 3);
+        var nextSizes = new Float32Array(capacity);
+        if (geometry && geometry.dispose) geometry.dispose();
+        geometry = new ctors.BufferGeometry();
+        geometry.setAttribute("position", new ctors.Attribute(nextPositions, 3));
+        geometry.setAttribute("pointSize", new ctors.Attribute(nextSizes, 1));
+        points.geometry = geometry;
+        points.userData.capacity = capacity;
+        positions = geometry.getAttribute("position");
+        sizes = geometry.getAttribute("pointSize");
+      }
+      for (var i = 0; i < count; i++) {
+        var pos = globe.getCoords(dots[i].lat, dots[i].lng, INTERNET_ALTITUDE);
+        positions.setXYZ(i, pos.x, pos.y, pos.z);
+        sizes.setX(i, size);
+      }
+      positions.needsUpdate = true;
+      sizes.needsUpdate = true;
+      if (geometry.setDrawRange) geometry.setDrawRange(0, count);
+      points.userData.count = count;
+      points.visible = count > 0;
+    }
+
     function renderPresenceDots() {
-      if (destroyed || !sceneRevealed || !globe || typeof globe.customLayerData !== "function") return;
+      if (destroyed || !sceneRevealed || !globe || typeof globe.getCoords !== "function") return;
       try {
-        var ctors = presenceThree();
-        if (!ctors) return;
-        globe
-          .customLayerData(presenceDots.slice())
-          .customThreeObject(function (dot) {
-            if (!presenceMaterials) {
-              presenceMaterials = {
-                amber: makePinMaterial(ctors, "#F2B45A", 1, true),
-                ring: makePinMaterial(ctors, "#FDE68A", 0.95, false)
-              };
-            }
-            var disc = new ctors.Mesh(makeDiscGeometry(ctors, radiusForPixels(PRESENCE_PIXEL), 0), presenceMaterials.amber);
-            disc.raycast = function () {};
-            disc.frustumCulled = false;
-            disc.renderOrder = 5;
-            if (dot && dot.hasSelf) {
-              var discRadius = radiusForPixels(PRESENCE_PIXEL);
-              var ring = new ctors.Mesh(makeDiscGeometry(ctors, discRadius * 1.38, discRadius * 1.22), presenceMaterials.ring);
-              ring.raycast = function () {};
-              ring.frustumCulled = false;
-              ring.renderOrder = 6;
-              ring.position.z = (globe.getGlobeRadius ? globe.getGlobeRadius() : 100) * RING_ALTITUDE_GAP;
-              disc.add(ring);
-            }
-            return disc;
-          })
-          .customThreeObjectUpdate(function (obj, dot) {
-            if (!obj || !dot) return;
-            obj.renderOrder = 5;
-            placePresenceObject(obj, dot.lat, dot.lng, PRESENCE_ALTITUDE);
-            var zoom = rhythmScaleForAltitude(globe.pointOfView() && globe.pointOfView().altitude);
-            obj.scale.set(zoom, zoom, zoom);
-            if (obj.children) {
-              for (var ri = 0; ri < obj.children.length; ri++) {
-                obj.children[ri].renderOrder = 6;
-                obj.children[ri].position.z = (globe.getGlobeRadius ? globe.getGlobeRadius() : 100) * RING_ALTITUDE_GAP;
-              }
-            }
-          });
+        if (!ensurePresencePoints()) return;
+        if (globe.customLayerData) globe.customLayerData([]);
+        var selfDots = [];
+        var otherDots = [];
+        for (var i = 0; i < presenceDots.length; i++) {
+          var dot = presenceDots[i];
+          if (!dot || typeof dot.lat !== "number" || typeof dot.lng !== "number") continue;
+          if (dot.hasSelf) selfDots.push(dot);
+          else otherDots.push(dot);
+        }
+        fillPresencePoints(presenceOtherPoints, otherDots, presencePointSize());
+        fillPresencePoints(presenceSelfPoints, selfDots, selfPresencePointSize());
       } catch (e) {}
     }
 
     function setPresenceDots(dots) {
       presenceDots = Array.isArray(dots) ? dots.slice() : [];
+      if (!sceneRevealed && !hasUserInteracted) {
+        for (var s = 0; s < presenceDots.length; s++) {
+          if (presenceDots[s] && presenceDots[s].hasSelf && typeof presenceDots[s].lat === "number" && typeof presenceDots[s].lng === "number") {
+            startCountry = { code: startCountry ? startCountry.code : "", lat: presenceDots[s].lat, lng: presenceDots[s].lng };
+            applyStartCountryCamera();
+            break;
+          }
+        }
+      }
       renderPresenceDots();
       if (!sceneRevealed) return;
       renderInternetNodes();
@@ -1335,6 +1410,15 @@
         shader.vertexShader = "attribute float pointSize;\n" + shader.vertexShader.replace("gl_PointSize = size;", "gl_PointSize = pointSize;");
       };
       material.customProgramCacheKey = function () { return "ilc-rhythm-point-size"; };
+      material.needsUpdate = true;
+      return material;
+    }
+
+    function makeSelfPointsMaterial(ctors, texture, opacity) {
+      var material = makeRhythmPointsMaterial(ctors, texture, opacity);
+      material.blending = BLEND_NORMAL;
+      material.sizeAttenuation = false;
+      material.customProgramCacheKey = function () { return "ilc-self-point-size"; };
       material.needsUpdate = true;
       return material;
     }
@@ -1656,6 +1740,7 @@
       ensureRhythmLayerMeshes(ctors);
       applyRhythmColors(new Date());
       syncRhythmVisibility();
+      renderPresenceDots();
       rhythmLayerReady = internetNodes.length > 0 && internetMeshes.length === 18 && (!infraNodes.length || infraMeshes.length === 9) && (!airportNodes.length || airportMeshes.length === 9);
     }
 
@@ -1742,12 +1827,7 @@
         var current = globe.pointOfView();
         altitude = current && typeof current.altitude === "number" ? current.altitude : FOCUS_ALTITUDE;
       }
-      var zoom = rhythmScaleForAltitude(altitude);
-      globe.scene().traverse(function (obj) {
-        if (!obj || !obj.isMesh || !obj.material || !obj.material.color) return;
-        var hex = obj.material.color.getHexString();
-        if (hex === "f2b45a") obj.scale.set(zoom, zoom, zoom);
-      });
+      renderPresenceDots();
     }
 
     function applyRhythmScale(altitude) {
@@ -1874,6 +1954,7 @@
       else rebuildRhythmIndex();
       updateModeButtons();
       syncRhythmVisibility();
+      renderPresenceDots();
       refreshCityLabel();
       state.onLayerMode(layerMode);
       wakeRenderer(1400);
@@ -1914,6 +1995,7 @@
 
     function selectCityNearTap() {
       if (!globe || !lastGlobePointer || typeof globe.toGlobeCoords !== "function") {
+        tapSelectedRhythmNode = false;
         refreshCityLabel();
         return;
       }
@@ -1921,12 +2003,15 @@
       var rect = canvas && canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
       var geo = globe.toGlobeCoords(lastGlobePointer.x - rect.left, lastGlobePointer.y - rect.top);
       if (!geo) {
+        tapSelectedRhythmNode = false;
         refreshCityLabel();
         return;
       }
       var node = nearestRhythmNode(geo.lat, geo.lng, 1.6);
       selectedCityId = node ? node.id : "";
+      tapSelectedRhythmNode = !!node;
       refreshCityLabel();
+      wakeRenderer(1400);
     }
 
     function refreshRhythm() {
@@ -2092,6 +2177,14 @@
           if (airportMeshes[i].geometry && airportMeshes[i].geometry.dispose) airportMeshes[i].geometry.dispose();
           scene.remove(airportMeshes[i]);
         }
+        if (presenceSelfPoints) {
+          if (presenceSelfPoints.geometry && presenceSelfPoints.geometry.dispose) presenceSelfPoints.geometry.dispose();
+          scene.remove(presenceSelfPoints);
+        }
+        if (presenceOtherPoints) {
+          if (presenceOtherPoints.geometry && presenceOtherPoints.geometry.dispose) presenceOtherPoints.geometry.dispose();
+          scene.remove(presenceOtherPoints);
+        }
         for (i = 0; i < microRhythmMeshes.length; i++) scene.remove(microRhythmMeshes[i].mesh);
       }
       internetMeshes = [];
@@ -2118,12 +2211,14 @@
         disposeMaterial(rhythmMaterials.quiet);
       }
       if (presenceMaterials) {
-        disposeMaterial(presenceMaterials.amber);
-        disposeMaterial(presenceMaterials.ring);
+        disposeMaterial(presenceMaterials.self);
+        disposeMaterial(presenceMaterials.other);
       }
       if (pinTexture && pinTexture.dispose) pinTexture.dispose();
       rhythmMaterials = null;
       presenceMaterials = null;
+      presenceSelfPoints = null;
+      presenceOtherPoints = null;
       pinTexture = null;
       selectedCityId = "";
     }
@@ -2166,6 +2261,7 @@
       var renderer = globe.renderer();
       if (renderer && renderer.setPixelRatio) renderer.setPixelRatio(pixelRatio());
       if (rhythmMaterials && internetMeshes.length) applyRhythmColors(new Date());
+      renderPresenceDots();
     }
 
     function hostSize() {
@@ -2241,6 +2337,10 @@
         clearTimeout(rhythmRetryTimer);
         rhythmRetryTimer = null;
       }
+      if (startGeoTimer) {
+        clearTimeout(startGeoTimer);
+        startGeoTimer = 0;
+      }
       stopRenderMonitor();
       if (cityLabelTimer) {
         global.clearTimeout(cityLabelTimer);
@@ -2260,9 +2360,90 @@
       refreshCityLabel();
     }
 
+    function countryPose(code, lat, lng) {
+      var country = lookupCountry(code);
+      var nextLat = typeof lat === "number" ? lat : (country && typeof country.lat === "number" ? country.lat : null);
+      var nextLng = typeof lng === "number" ? lng : (country && typeof country.lng === "number" ? country.lng : null);
+      if (nextLat == null || nextLng == null) return null;
+      return { code: normalizeCode(code), lat: nextLat, lng: nextLng };
+    }
+
+    function timezoneStartCountry() {
+      var tz = "";
+      try {
+        tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      } catch (tzErr) {
+        tz = "";
+      }
+      if (!tz || !internetNodes.length) return null;
+      var counts = {};
+      var best = "";
+      var bestCount = 0;
+      for (var i = 0; i < internetNodes.length; i++) {
+        var node = internetNodes[i];
+        if (!node || node.tz !== tz || !node.isoA2) continue;
+        counts[node.isoA2] = (counts[node.isoA2] || 0) + 1;
+        if (counts[node.isoA2] > bestCount) {
+          best = node.isoA2;
+          bestCount = counts[node.isoA2];
+        }
+      }
+      return best ? countryPose(best) : null;
+    }
+
+    function applyStartCountryCamera() {
+      if (!globe || hasUserInteracted || !startCountry || typeof globe.pointOfView !== "function") return;
+      var current = globe.pointOfView() || {};
+      var altitude = typeof current.altitude === "number" ? current.altitude : FOCUS_ALTITUDE;
+      globe.pointOfView({ lat: startCountry.lat, lng: startCountry.lng, altitude: altitude }, 0);
+      wakeRenderer(1400);
+    }
+
+    function settleStartCountry(country, allowLate) {
+      if (country) startCountry = country;
+      if (!startCountryApplied) {
+        startCountryApplied = true;
+        if (startGeoTimer) {
+          clearTimeout(startGeoTimer);
+          startGeoTimer = 0;
+        }
+        applyStartCountryCamera();
+        tryReveal();
+        return;
+      }
+      if (allowLate && country && !hasUserInteracted) applyStartCountryCamera();
+    }
+
+    function beginStartCountryLookup() {
+      startGeoTimer = setTimeout(function () {
+        startGeoTimer = 0;
+        if (destroyed || startCountryApplied) return;
+        settleStartCountry(timezoneStartCountry(), false);
+      }, START_GEO_TIMEOUT_MS);
+      if (typeof fetch !== "function") {
+        settleStartCountry(timezoneStartCountry(), false);
+        return;
+      }
+      fetch("/api/geo", { cache: "no-store" })
+        .then(function (res) { return res.json(); })
+        .then(function (geo) {
+          if (destroyed) return;
+          startGeoSettled = true;
+          var pose = null;
+          if (geo && geo.available && geo.countryCode) pose = countryPose(geo.countryCode, geo.lat, geo.lng);
+          if (!pose) pose = timezoneStartCountry();
+          settleStartCountry(pose, true);
+        })
+        .catch(function () {
+          if (destroyed) return;
+          startGeoSettled = true;
+          settleStartCountry(timezoneStartCountry(), true);
+        });
+    }
+
     function tryReveal() {
       if (destroyed) return;
-      if (!revealForced && !(textureApplied && polygonsApplied && nodesApplied && viewApplied)) return;
+      if (!revealForced && !(textureApplied && polygonsApplied && nodesApplied && viewApplied && startCountryApplied)) return;
       if (revealTimer) {
         clearTimeout(revealTimer);
         revealTimer = null;
@@ -3038,7 +3219,7 @@
       return Math.sqrt(dx * dx + dy * dy);
     }
 
-    function confirmCountryLocate(code, silent, resetNorth) {
+    function confirmCountryLocate(code, silent, resetNorth, preserveAltitude) {
       var next = normalizeCode(code);
       if (!next) return;
       clearSingleTapTimer();
@@ -3052,10 +3233,14 @@
       if (globe) {
         if (freeRotate) freeRotate.fly(!!resetNorth, 700);
         wakeRenderer(2200);
+        var current = globe.pointOfView() || {};
+        var altitude = preserveAltitude && typeof current.altitude === "number"
+          ? current.altitude
+          : (isMicroCode(next) ? MICROSTATE_SEARCH_ALTITUDE : COUNTRY_ALTITUDE);
         globe.pointOfView({
           lat: country.lat,
           lng: country.lng,
-          altitude: isMicroCode(next) ? MICROSTATE_SEARCH_ALTITUDE : COUNTRY_ALTITUDE
+          altitude: altitude
         }, 700);
       }
       if (!silent) state.onSelectCountry(next);
@@ -3111,6 +3296,16 @@
       singleTapTimer = setTimeout(function () {
         singleTapTimer = null;
         previewCountryCode = "";
+        if (tapSelectedRhythmNode && POINT_TAP_CAMERA === "keep-everything") {
+          refreshPolygons();
+          refreshCityLabel();
+          wakeRenderer(1400);
+          return;
+        }
+        if (tapSelectedRhythmNode && POINT_TAP_CAMERA === "keep-height-only") {
+          confirmCountryLocate(next, false, false, true);
+          return;
+        }
         confirmCountryLocate(next, false);
       }, GLOBE_SINGLE_TAP_MS);
     }
@@ -3344,6 +3539,7 @@
     function focusCountry(code) {
       var country = lookupCountry(code);
       if (!country || !globe) return;
+      markUserInteracted();
       confirmCountryLocate(country.isoA2, false, true);
     }
 
@@ -3420,15 +3616,22 @@
       return { x: point.clientX, y: point.clientY, t: Date.now() };
     }
 
+    function markUserInteracted() {
+      hasUserInteracted = true;
+    }
+
     function onPointerDown(event) {
       if (event.target && event.target.closest && (event.target.closest(".ilc-globe-ui") || event.target.closest(".ilc-globe-flat"))) {
+        markUserInteracted();
         pointerStart = null;
         lastTap = false;
         return;
       }
+      markUserInteracted();
       pointerStart = pointerPos(event);
       lastTap = false;
       pinTapHandled = false;
+      tapSelectedRhythmNode = false;
       renderPointerActive = true;
       wakeRenderer(1400);
     }
@@ -3467,6 +3670,7 @@
     }
 
     function onGlobeWheel() {
+      markUserInteracted();
       wakeRenderer(1400);
       scheduleCityLabel();
     }
@@ -3607,6 +3811,7 @@
       resize();
       wakeRenderer(1600);
       globe.pointOfView({ lat: 22, lng: 18, altitude: FOCUS_ALTITUDE }, 0);
+      if (startCountry) applyStartCountryCamera();
       viewApplied = true;
       syncMicroOutlineVisibility();
       refreshPolygons();
@@ -3672,6 +3877,7 @@
     rebuildCountryIndex();
     bindUi();
     resize();
+    beginStartCountryLookup();
     revealTimer = setTimeout(function () {
       revealTimer = null;
       if (destroyed || sceneRevealed) return;
@@ -3680,6 +3886,7 @@
       polygonsApplied = true;
       nodesApplied = true;
       viewApplied = true;
+      if (!startCountryApplied) settleStartCountry(startCountry || timezoneStartCountry(), false);
       tryReveal();
     }, 1800);
 
@@ -3698,6 +3905,10 @@
       internetNodes = Array.isArray(result[3]) ? result[3] : [];
       infraNodes = Array.isArray(result[4]) ? result[4] : [];
       airportNodes = Array.isArray(result[5]) ? result[5] : [];
+      if (!startCountry && startGeoSettled && !hasUserInteracted) {
+        var tzCountry = timezoneStartCountry();
+        if (tzCountry) settleStartCountry(tzCountry, true);
+      }
       prepareRhythmData();
       setupGlobe(!!result[0]);
     });
