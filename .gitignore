@@ -11,3 +11,8 @@ secrets.json
 
 # dependencies
 node_modules/
+
+# next.js
+.next/
+out/
+

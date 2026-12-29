@@ -1,0 +1,46 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: #070D22;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#ilc-globe-host {
+  width: 100%;
+  height: 100dvh;
+  background: #070D22;
+}
+
+.ilc-presence-badge {
+  position: fixed;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.72);
+  color: #f8f1e3;
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.ilc-presence-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f2b45a;
+}
+
+.ilc-rhythm-badge-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: #22f57e;
+}

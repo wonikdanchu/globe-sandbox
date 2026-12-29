@@ -1,0 +1,338 @@
+[
+  {
+    "isoA2": "KR",
+    "nameKo": "대한민국",
+    "nameEn": "South Korea",
+    "lat": 36.4,
+    "lng": 127.8,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "JP",
+    "nameKo": "일본",
+    "nameEn": "Japan",
+    "lat": 36.2,
+    "lng": 138.3,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "CN",
+    "nameKo": "중국",
+    "nameEn": "China",
+    "lat": 35,
+    "lng": 103.8,
+    "gridDeg": 2
+  },
+  {
+    "isoA2": "TW",
+    "nameKo": "대만",
+    "nameEn": "Taiwan",
+    "lat": 23.7,
+    "lng": 121,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "US",
+    "nameKo": "미국",
+    "nameEn": "United States",
+    "lat": 39.8,
+    "lng": -98.6,
+    "gridDeg": 2
+  },
+  {
+    "isoA2": "CA",
+    "nameKo": "캐나다",
+    "nameEn": "Canada",
+    "lat": 56.1,
+    "lng": -106.3,
+    "gridDeg": 2
+  },
+  {
+    "isoA2": "MX",
+    "nameKo": "멕시코",
+    "nameEn": "Mexico",
+    "lat": 23.6,
+    "lng": -102.5,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "BR",
+    "nameKo": "브라질",
+    "nameEn": "Brazil",
+    "lat": -14.2,
+    "lng": -51.9,
+    "gridDeg": 2
+  },
+  {
+    "isoA2": "AR",
+    "nameKo": "아르헨티나",
+    "nameEn": "Argentina",
+    "lat": -38.4,
+    "lng": -63.6,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "GB",
+    "nameKo": "영국",
+    "nameEn": "United Kingdom",
+    "lat": 54.2,
+    "lng": -2.5,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "FR",
+    "nameKo": "프랑스",
+    "nameEn": "France",
+    "lat": 46.2,
+    "lng": 2.2,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "DE",
+    "nameKo": "독일",
+    "nameEn": "Germany",
+    "lat": 51.2,
+    "lng": 10.4,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "IT",
+    "nameKo": "이탈리아",
+    "nameEn": "Italy",
+    "lat": 42.8,
+    "lng": 12.6,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "ES",
+    "nameKo": "스페인",
+    "nameEn": "Spain",
+    "lat": 40.2,
+    "lng": -3.7,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "PT",
+    "nameKo": "포르투갈",
+    "nameEn": "Portugal",
+    "lat": 39.6,
+    "lng": -8,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "NL",
+    "nameKo": "네덜란드",
+    "nameEn": "Netherlands",
+    "lat": 52.2,
+    "lng": 5.3,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "BE",
+    "nameKo": "벨기에",
+    "nameEn": "Belgium",
+    "lat": 50.6,
+    "lng": 4.6,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "CH",
+    "nameKo": "스위스",
+    "nameEn": "Switzerland",
+    "lat": 46.8,
+    "lng": 8.2,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "AT",
+    "nameKo": "오스트리아",
+    "nameEn": "Austria",
+    "lat": 47.6,
+    "lng": 14.1,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "SE",
+    "nameKo": "스웨덴",
+    "nameEn": "Sweden",
+    "lat": 62.2,
+    "lng": 16.3,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "NO",
+    "nameKo": "노르웨이",
+    "nameEn": "Norway",
+    "lat": 64.5,
+    "lng": 12.1,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "DK",
+    "nameKo": "덴마크",
+    "nameEn": "Denmark",
+    "lat": 56,
+    "lng": 10,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "FI",
+    "nameKo": "핀란드",
+    "nameEn": "Finland",
+    "lat": 64.5,
+    "lng": 26,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "PL",
+    "nameKo": "폴란드",
+    "nameEn": "Poland",
+    "lat": 52.1,
+    "lng": 19.4,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "RU",
+    "nameKo": "러시아",
+    "nameEn": "Russia",
+    "lat": 61.5,
+    "lng": 99,
+    "gridDeg": 2
+  },
+  {
+    "isoA2": "TR",
+    "nameKo": "튀르키예",
+    "nameEn": "Turkey",
+    "lat": 39,
+    "lng": 35.2,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "IN",
+    "nameKo": "인도",
+    "nameEn": "India",
+    "lat": 22.9,
+    "lng": 79.6,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "TH",
+    "nameKo": "태국",
+    "nameEn": "Thailand",
+    "lat": 15.1,
+    "lng": 101,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "VN",
+    "nameKo": "베트남",
+    "nameEn": "Vietnam",
+    "lat": 16,
+    "lng": 107.8,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "ID",
+    "nameKo": "인도네시아",
+    "nameEn": "Indonesia",
+    "lat": -2.2,
+    "lng": 117.3,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "PH",
+    "nameKo": "필리핀",
+    "nameEn": "Philippines",
+    "lat": 12.8,
+    "lng": 122.8,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "MY",
+    "nameKo": "말레이시아",
+    "nameEn": "Malaysia",
+    "lat": 3.8,
+    "lng": 109.7,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "AU",
+    "nameKo": "호주",
+    "nameEn": "Australia",
+    "lat": -25.3,
+    "lng": 133.8,
+    "gridDeg": 2
+  },
+  {
+    "isoA2": "NZ",
+    "nameKo": "뉴질랜드",
+    "nameEn": "New Zealand",
+    "lat": -41.8,
+    "lng": 172.8,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "ZA",
+    "nameKo": "남아프리카공화국",
+    "nameEn": "South Africa",
+    "lat": -29,
+    "lng": 24,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "EG",
+    "nameKo": "이집트",
+    "nameEn": "Egypt",
+    "lat": 26.8,
+    "lng": 30.8,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "AE",
+    "nameKo": "아랍에미리트",
+    "nameEn": "United Arab Emirates",
+    "lat": 24.3,
+    "lng": 54.3,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "SA",
+    "nameKo": "사우디아라비아",
+    "nameEn": "Saudi Arabia",
+    "lat": 24,
+    "lng": 45,
+    "gridDeg": 1
+  },
+  {
+    "isoA2": "SG",
+    "nameKo": "싱가포르",
+    "nameEn": "Singapore",
+    "lat": 1.35,
+    "lng": 103.82,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "MT",
+    "nameKo": "몰타",
+    "nameEn": "Malta",
+    "lat": 35.94,
+    "lng": 14.38,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "MC",
+    "nameKo": "모나코",
+    "nameEn": "Monaco",
+    "lat": 43.74,
+    "lng": 7.42,
+    "gridDeg": 0.5
+  },
+  {
+    "isoA2": "VA",
+    "nameKo": "바티칸",
+    "nameEn": "Vatican City",
+    "lat": 41.9,
+    "lng": 12.45,
+    "gridDeg": 0.5
+  }
+]

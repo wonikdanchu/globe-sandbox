@@ -1,0 +1,50 @@
+(function (global) {
+  "use strict";
+
+  var catalog = [
+    { isoA2: "KR", isoA3: "KOR", nameKo: "대한민국", nameEn: "South Korea", aliases: ["한국", "남한", "코리아", "Korea", "Republic of Korea", "ROK"], lat: 36.4, lng: 127.8, micro: false },
+    { isoA2: "JP", isoA3: "JPN", nameKo: "일본", nameEn: "Japan", aliases: ["니혼", "Nippon", "Japan"], lat: 36.2, lng: 138.3, micro: false },
+    { isoA2: "CN", isoA3: "CHN", nameKo: "중국", nameEn: "China", aliases: ["중화인민공화국", "PRC", "China"], lat: 35.0, lng: 103.8, micro: false },
+    { isoA2: "TW", isoA3: "TWN", nameKo: "대만", nameEn: "Taiwan", aliases: ["타이완", "Taiwan", "Republic of China"], lat: 23.7, lng: 121.0, micro: false },
+    { isoA2: "US", isoA3: "USA", nameKo: "미국", nameEn: "United States", aliases: ["미합중국", "USA", "America", "United States of America"], lat: 39.8, lng: -98.6, micro: false },
+    { isoA2: "CA", isoA3: "CAN", nameKo: "캐나다", nameEn: "Canada", aliases: ["Canada"], lat: 56.1, lng: -106.3, micro: false },
+    { isoA2: "MX", isoA3: "MEX", nameKo: "멕시코", nameEn: "Mexico", aliases: ["Mexico"], lat: 23.6, lng: -102.5, micro: false },
+    { isoA2: "BR", isoA3: "BRA", nameKo: "브라질", nameEn: "Brazil", aliases: ["Brasil", "Brazil"], lat: -14.2, lng: -51.9, micro: false },
+    { isoA2: "AR", isoA3: "ARG", nameKo: "아르헨티나", nameEn: "Argentina", aliases: ["Argentina"], lat: -38.4, lng: -63.6, micro: false },
+    { isoA2: "GB", isoA3: "GBR", nameKo: "영국", nameEn: "United Kingdom", aliases: ["UK", "Britain", "England", "Great Britain"], lat: 54.2, lng: -2.5, micro: false },
+    { isoA2: "FR", isoA3: "FRA", nameKo: "프랑스", nameEn: "France", aliases: ["France", "프랑스공화국"], lat: 46.2, lng: 2.2, micro: false },
+    { isoA2: "DE", isoA3: "DEU", nameKo: "독일", nameEn: "Germany", aliases: ["Deutschland", "Germany"], lat: 51.2, lng: 10.4, micro: false },
+    { isoA2: "IT", isoA3: "ITA", nameKo: "이탈리아", nameEn: "Italy", aliases: ["Italia", "Italy"], lat: 42.8, lng: 12.6, micro: false },
+    { isoA2: "ES", isoA3: "ESP", nameKo: "스페인", nameEn: "Spain", aliases: ["España", "Spain"], lat: 40.2, lng: -3.7, micro: false },
+    { isoA2: "PT", isoA3: "PRT", nameKo: "포르투갈", nameEn: "Portugal", aliases: ["Portugal"], lat: 39.6, lng: -8.0, micro: false },
+    { isoA2: "NL", isoA3: "NLD", nameKo: "네덜란드", nameEn: "Netherlands", aliases: ["Holland", "네덜란드", "Netherlands"], lat: 52.2, lng: 5.3, micro: false },
+    { isoA2: "BE", isoA3: "BEL", nameKo: "벨기에", nameEn: "Belgium", aliases: ["Belgium"], lat: 50.6, lng: 4.6, micro: false },
+    { isoA2: "CH", isoA3: "CHE", nameKo: "스위스", nameEn: "Switzerland", aliases: ["Swiss", "Switzerland"], lat: 46.8, lng: 8.2, micro: false },
+    { isoA2: "AT", isoA3: "AUT", nameKo: "오스트리아", nameEn: "Austria", aliases: ["Austria"], lat: 47.6, lng: 14.1, micro: false },
+    { isoA2: "SE", isoA3: "SWE", nameKo: "스웨덴", nameEn: "Sweden", aliases: ["Sweden"], lat: 62.2, lng: 16.3, micro: false },
+    { isoA2: "NO", isoA3: "NOR", nameKo: "노르웨이", nameEn: "Norway", aliases: ["Norge", "Norway"], lat: 64.5, lng: 12.1, micro: false },
+    { isoA2: "DK", isoA3: "DNK", nameKo: "덴마크", nameEn: "Denmark", aliases: ["Denmark"], lat: 56.0, lng: 10.0, micro: false },
+    { isoA2: "FI", isoA3: "FIN", nameKo: "핀란드", nameEn: "Finland", aliases: ["Suomi", "Finland"], lat: 64.5, lng: 26.0, micro: false },
+    { isoA2: "PL", isoA3: "POL", nameKo: "폴란드", nameEn: "Poland", aliases: ["Poland"], lat: 52.1, lng: 19.4, micro: false },
+    { isoA2: "RU", isoA3: "RUS", nameKo: "러시아", nameEn: "Russia", aliases: ["Russia", "Russian Federation"], lat: 61.5, lng: 99.0, micro: false },
+    { isoA2: "TR", isoA3: "TUR", nameKo: "튀르키예", nameEn: "Turkey", aliases: ["터키", "Turkiye", "Turkey"], lat: 39.0, lng: 35.2, micro: false },
+    { isoA2: "IN", isoA3: "IND", nameKo: "인도", nameEn: "India", aliases: ["India", "Bharat"], lat: 22.9, lng: 79.6, micro: false },
+    { isoA2: "TH", isoA3: "THA", nameKo: "태국", nameEn: "Thailand", aliases: ["Thailand", "Siam"], lat: 15.1, lng: 101.0, micro: false },
+    { isoA2: "VN", isoA3: "VNM", nameKo: "베트남", nameEn: "Vietnam", aliases: ["Vietnam", "Viet Nam"], lat: 16.0, lng: 107.8, micro: false },
+    { isoA2: "ID", isoA3: "IDN", nameKo: "인도네시아", nameEn: "Indonesia", aliases: ["Indonesia"], lat: -2.2, lng: 117.3, micro: false },
+    { isoA2: "PH", isoA3: "PHL", nameKo: "필리핀", nameEn: "Philippines", aliases: ["Philippines"], lat: 12.8, lng: 122.8, micro: false },
+    { isoA2: "MY", isoA3: "MYS", nameKo: "말레이시아", nameEn: "Malaysia", aliases: ["Malaysia"], lat: 3.8, lng: 109.7, micro: false },
+    { isoA2: "AU", isoA3: "AUS", nameKo: "호주", nameEn: "Australia", aliases: ["오스트레일리아", "Australia"], lat: -25.3, lng: 133.8, micro: false },
+    { isoA2: "NZ", isoA3: "NZL", nameKo: "뉴질랜드", nameEn: "New Zealand", aliases: ["New Zealand"], lat: -41.8, lng: 172.8, micro: false },
+    { isoA2: "ZA", isoA3: "ZAF", nameKo: "남아프리카공화국", nameEn: "South Africa", aliases: ["남아공", "South Africa"], lat: -29.0, lng: 24.0, micro: false },
+    { isoA2: "EG", isoA3: "EGY", nameKo: "이집트", nameEn: "Egypt", aliases: ["Egypt"], lat: 26.8, lng: 30.8, micro: false },
+    { isoA2: "AE", isoA3: "ARE", nameKo: "아랍에미리트", nameEn: "United Arab Emirates", aliases: ["UAE", "두바이", "Emirates"], lat: 24.3, lng: 54.3, micro: false },
+    { isoA2: "SA", isoA3: "SAU", nameKo: "사우디아라비아", nameEn: "Saudi Arabia", aliases: ["사우디", "Saudi", "Saudi Arabia"], lat: 24.0, lng: 45.0, micro: false },
+    { isoA2: "SG", isoA3: "SGP", nameKo: "싱가포르", nameEn: "Singapore", aliases: ["Singapore", "싱가폴"], lat: 1.35, lng: 103.82, micro: true, tz: "Asia/Singapore" },
+    { isoA2: "MT", isoA3: "MLT", nameKo: "몰타", nameEn: "Malta", aliases: ["Malta"], lat: 35.94, lng: 14.38, micro: true, tz: "Europe/Malta" },
+    { isoA2: "MC", isoA3: "MCO", nameKo: "모나코", nameEn: "Monaco", aliases: ["Monaco"], lat: 43.74, lng: 7.42, micro: true, tz: "Europe/Monaco" },
+    { isoA2: "VA", isoA3: "VAT", nameKo: "바티칸", nameEn: "Vatican City", aliases: ["바티칸시국", "Holy See", "Vatican"], lat: 41.90, lng: 12.45, micro: true, tz: "Europe/Vatican" }
+  ];
+
+  global.ILC_COUNTRY_CATALOG = catalog;
+})(typeof window !== "undefined" ? window : this);
