@@ -5,6 +5,8 @@
   var DEFAULT_GEOJSON = "./data/countries-110m.geojson";
   var DEFAULT_MICRO_GEOJSON = "./data/microstates-outline.geojson";
   var DEFAULT_INTERNET_NODES = "./data/global-internet-nodes.json";
+  var DEFAULT_INFRA_NODES = "./data/internet-infra-nodes.json";
+  var DEFAULT_AIRPORT_NODES = "./data/airports-nodes.json";
   var INTERNET_ALTITUDE = 0.004;
   var MICRO_ALTITUDE = 0.0045;
   var PRESENCE_ALTITUDE = 0.007;
@@ -20,9 +22,9 @@
   var RHYTHM_TRANSITION_SCALE = 0.92;
   var RHYTHM_QUIET_SCALE = 0.84;
   var RHYTHM_ZOOM_REF = 1.85;
-  var RHYTHM_PIXEL_MIN = 2.8;
-  var RHYTHM_PIXEL_MAX = 3.4;
-  var RHYTHM_CLUSTER_PIXEL_MAX = 6.0;
+  var RHYTHM_PIXEL_MIN = 1.8;
+  var RHYTHM_PIXEL_MAX = 2.6;
+  var RHYTHM_CLUSTER_PIXEL_MAX = 5.2;
   var PRESENCE_PIXEL = 7;
   var BLEND_NORMAL = 1;
   var BLEND_ADDITIVE = 2;
@@ -235,7 +237,9 @@
   }
 
   function pixelRatio() {
-    return Math.min(global.devicePixelRatio || 1, 1.5);
+    var mobile = isCoarsePointer() || (global.innerWidth && global.innerWidth < 820);
+    var cap = mobile ? 1.75 : 2;
+    return Math.min(global.devicePixelRatio || 1, cap);
   }
 
   function isCoarsePointer() {
@@ -360,6 +364,15 @@
           '<button type="button" class="ilc-globe-icon-btn" data-ilc-zoom-reset="1" aria-label="지도 초기화">' + ICONS.reset + "</button>" +
         "</div>" +
         '<div class="ilc-globe-city" data-ilc-city="1" hidden></div>' +
+        '<div class="ilc-globe-mode" data-ilc-mode="1" role="group" aria-label="지도 데이터">' +
+          '<button type="button" class="ilc-globe-mode-btn is-active" data-ilc-mode-cities="1" aria-pressed="true">도시</button>' +
+          '<button type="button" class="ilc-globe-mode-btn" data-ilc-mode-infra="1" aria-pressed="false">거점</button>' +
+          '<button type="button" class="ilc-globe-mode-btn" data-ilc-mode-airports="1" aria-pressed="false">공항</button>' +
+        "</div>" +
+        '<div class="ilc-globe-recover" data-ilc-recover="1" hidden>' +
+          '<p>그래픽 연결이 잠시 끊겼습니다.</p>' +
+          '<button type="button" class="ilc-globe-map-btn" data-ilc-recover-btn="1">다시 불러오기</button>' +
+        "</div>" +
         '<div class="ilc-globe-card" data-ilc-card="1">' +
           '<div class="ilc-globe-card-head">' +
             "<div>" +
@@ -387,6 +400,11 @@
       zoomReset: root.querySelector("[data-ilc-zoom-reset]"),
       flatClose: root.querySelector("[data-ilc-flat-close]"),
       city: root.querySelector("[data-ilc-city]"),
+      modeCities: root.querySelector("[data-ilc-mode-cities]"),
+      modeInfra: root.querySelector("[data-ilc-mode-infra]"),
+      modeAirports: root.querySelector("[data-ilc-mode-airports]"),
+      recover: root.querySelector("[data-ilc-recover]"),
+      recoverBtn: root.querySelector("[data-ilc-recover-btn]"),
       card: root.querySelector("[data-ilc-card]"),
       mapToggle: root.querySelector("[data-ilc-map-toggle]"),
       mapLabel: root.querySelector("[data-ilc-map-label]"),
@@ -532,7 +550,14 @@
     var freeRotate = null;
     var presenceDots = [];
     var internetNodes = [];
+    var infraNodes = [];
+    var airportNodes = [];
     var internetMeshes = [];
+    var infraMeshes = [];
+    var airportMeshes = [];
+    var layerMode = "cities";
+    var infraClusterSets = null;
+    var airportClusterSets = null;
     var microRhythmMeshes = [];
     var microRhythmNodesCache = [];
     var internetGroup = null;
@@ -544,6 +569,20 @@
     var rhythmMinute = "";
     var rhythmCache = {};
     var rhythmMaterials = null;
+    var rhythmPointCtors = null;
+    var rhythmParticleProbe = false;
+    var rhythmClusterSets = null;
+    var rhythmGrid = null;
+    var rhythmNodeById = null;
+    var rhythmTzList = [];
+    var cityLabelAt = 0;
+    var cityLabelKey = "";
+    var cityLabelTimer = 0;
+    var renderMonitorRaf = 0;
+    var renderAwakeUntil = 0;
+    var renderPointerActive = false;
+    var renderLastPose = "";
+    var contextCanvas = null;
     var pinTexture = null;
     var presenceMaterials = null;
     var selectedCityId = "";
@@ -584,6 +623,9 @@
       countriesGeoJsonUrl: opts.countriesGeoJsonUrl || DEFAULT_GEOJSON,
       microstatesGeoJsonUrl: opts.microstatesGeoJsonUrl || DEFAULT_MICRO_GEOJSON,
       internetNodesUrl: opts.internetNodesUrl || DEFAULT_INTERNET_NODES,
+      infraNodesUrl: opts.infraNodesUrl || DEFAULT_INFRA_NODES,
+      airportNodesUrl: opts.airportNodesUrl || DEFAULT_AIRPORT_NODES,
+      onLayerMode: typeof opts.onLayerMode === "function" ? opts.onLayerMode : function () {},
       onSelectCountry: typeof opts.onSelectCountry === "function" ? opts.onSelectCountry : function () {},
       onSelectPin: typeof opts.onSelectPin === "function" ? opts.onSelectPin : function () {},
       onClose: typeof opts.onClose === "function" ? opts.onClose : function () {}
@@ -993,6 +1035,7 @@
       if (!sceneRevealed) return;
       renderInternetNodes();
       ensureNightLayer();
+      wakeRenderer(1400);
     }
 
     function rhythmTier(hour) {
@@ -1061,7 +1104,7 @@
       var w = Math.max(1, Math.min(3, Number(weight) || 1));
       var px = RHYTHM_PIXEL_MIN + (w - 1) * ((RHYTHM_PIXEL_MAX - RHYTHM_PIXEL_MIN) / 2);
       var n = Math.max(1, Number(count) || 1);
-      if (n > 1) px = Math.min(RHYTHM_CLUSTER_PIXEL_MAX, px + Math.min(2.6, Math.log(n) / Math.LN2 * 0.62));
+      if (n > 1) px = Math.min(RHYTHM_CLUSTER_PIXEL_MAX, px + Math.min(2.4, Math.log(n) / Math.LN2 * 0.55));
       return px;
     }
 
@@ -1243,14 +1286,67 @@
       return material;
     }
 
+    function ensurePointCtors() {
+      if (rhythmPointCtors) return rhythmPointCtors;
+      if (!globe || typeof globe.scene !== "function") return null;
+      var found = null;
+      function scan() {
+        globe.scene().traverse(function (obj) {
+          if (!found && obj && obj.isPoints && obj.material && obj.material.constructor) found = obj;
+        });
+      }
+      scan();
+      if (!found && typeof globe.particlesData === "function") {
+        try {
+          if (!rhythmParticleProbe) {
+            globe.particlesData([[{ lat: 0, lng: 0, altitude: 0.01 }]]);
+            rhythmParticleProbe = true;
+          }
+          scan();
+          if (found) globe.particlesData([]);
+        } catch (err) {
+          found = null;
+        }
+      }
+      if (!found) return null;
+      var base = presenceThree();
+      if (!base) return null;
+      rhythmPointCtors = {
+        Points: found.constructor,
+        PointsMaterial: found.material.constructor,
+        BufferGeometry: base.BufferGeometry,
+        Attribute: base.Attribute
+      };
+      return rhythmPointCtors;
+    }
+
+    function makeRhythmPointsMaterial(ctors, texture, opacity) {
+      var material = new ctors.PointsMaterial();
+      if (texture) material.map = texture;
+      material.transparent = true;
+      material.opacity = opacity;
+      material.depthTest = true;
+      material.depthWrite = false;
+      material.sizeAttenuation = false;
+      material.size = RHYTHM_PIXEL_MIN;
+      material.blending = BLEND_ADDITIVE;
+      material.color.set("#ffffff");
+      material.onBeforeCompile = function (shader) {
+        shader.vertexShader = "attribute float pointSize;\n" + shader.vertexShader.replace("gl_PointSize = size;", "gl_PointSize = pointSize;");
+      };
+      material.customProgramCacheKey = function () { return "ilc-rhythm-point-size"; };
+      material.needsUpdate = true;
+      return material;
+    }
+
     function ensureRhythmMaterials(ctors) {
       if (rhythmMaterials) return rhythmMaterials;
       var sample = findMapTexture();
       if (!sample || !sample.constructor) return null;
       rhythmMaterials = {
-        active: makeRhythmMaterial(ctors, makeRhythmTexture(sample, "rgba(220,255,232,1)", "rgba(34,245,126,1)"), RHYTHM_ACTIVE_OPACITY),
-        transition: makeRhythmMaterial(ctors, makeRhythmTexture(sample, "rgba(220,255,232,0.92)", "rgba(28,217,112,1)"), RHYTHM_TRANSITION_OPACITY),
-        quiet: makeRhythmMaterial(ctors, makeRhythmTexture(sample, "rgba(186,236,206,0.78)", "rgba(20,168,88,1)"), RHYTHM_QUIET_OPACITY)
+        active: makeRhythmPointsMaterial(ctors, makeRhythmTexture(sample, "rgba(220,255,232,1)", "rgba(34,245,126,1)"), RHYTHM_ACTIVE_OPACITY),
+        transition: makeRhythmPointsMaterial(ctors, makeRhythmTexture(sample, "rgba(220,255,232,0.92)", "rgba(28,217,112,1)"), RHYTHM_TRANSITION_OPACITY),
+        quiet: makeRhythmPointsMaterial(ctors, makeRhythmTexture(sample, "rgba(186,236,206,0.78)", "rgba(20,168,88,1)"), RHYTHM_QUIET_OPACITY)
       };
       return rhythmMaterials;
     }
@@ -1258,17 +1354,17 @@
     function clusterBandForAltitude(altitude) {
       var alt = typeof altitude === "number" ? altitude : FOCUS_ALTITUDE;
       if (rhythmClusterBand === "far") {
-        if (alt >= 1.72) return "far";
-        return alt < 1.02 ? "near" : "mid";
+        if (alt >= 1.75) return "far";
+        return alt < 1.06 ? "near" : "mid";
       }
       if (rhythmClusterBand === "mid") {
-        if (alt >= 1.88) return "far";
-        if (alt < 1.02) return "near";
+        if (alt > 1.85) return "far";
+        if (alt < 1.06) return "near";
         return "mid";
       }
       if (rhythmClusterBand === "near") {
-        if (alt < 1.18) return "near";
-        return alt >= 1.88 ? "far" : "mid";
+        if (alt < 1.14) return "near";
+        return alt > 1.85 ? "far" : "mid";
       }
       if (alt >= 1.8) return "far";
       if (alt >= 1.1) return "mid";
@@ -1303,71 +1399,111 @@
       return order.map(function (key) { return buckets[key]; });
     }
 
-    function writeRhythmQuad(positions, uvs, indices, cursor, lat, lng, altitude, radius) {
-      var pos = globe.getCoords(lat, lng, altitude);
-      var nx = pos.x;
-      var ny = pos.y;
-      var nz = pos.z;
-      var len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-      nx /= len;
-      ny /= len;
-      nz /= len;
-      var ax = 0;
-      var ay = 1;
-      var az = 0;
-      if (Math.abs(ny) > 0.92) {
-        ax = 1;
-        ay = 0;
-      }
-      var tx = ay * nz - az * ny;
-      var ty = az * nx - ax * nz;
-      var tz = ax * ny - ay * nx;
-      var tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
-      tx /= tl;
-      ty /= tl;
-      tz /= tl;
-      var bx = ny * tz - nz * ty;
-      var by = nz * tx - nx * tz;
-      var bz = nx * ty - ny * tx;
-      var corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-      var base = cursor * 4;
-      for (var c = 0; c < 4; c++) {
-        var sx = corners[c][0] * radius;
-        var sy = corners[c][1] * radius;
-        var vi = (base + c) * 3;
-        positions[vi] = pos.x + tx * sx + bx * sy;
-        positions[vi + 1] = pos.y + ty * sx + by * sy;
-        positions[vi + 2] = pos.z + tz * sx + bz * sy;
-        var ui = (base + c) * 2;
-        uvs[ui] = corners[c][0] < 0 ? 0 : 1;
-        uvs[ui + 1] = corners[c][1] < 0 ? 0 : 1;
-      }
-      var ii = cursor * 6;
-      indices[ii] = base;
-      indices[ii + 1] = base + 1;
-      indices[ii + 2] = base + 2;
-      indices[ii + 3] = base;
-      indices[ii + 4] = base + 2;
-      indices[ii + 5] = base + 3;
+    function rhythmCellKey(lat, lng) {
+      var safeLat = Math.max(-90, Math.min(89.999, lat));
+      var wrappedLng = (((lng + 180) % 360) + 360) % 360;
+      return Math.floor((safeLat + 90) / 2) + ":" + Math.floor(wrappedLng / 2);
     }
 
-    function fillRhythmMesh(ctors, mesh, items, altitude, zoom) {
+    function indexRhythmNode(map, node) {
+      var key = rhythmCellKey(node.lat, node.lng);
+      if (!map[key]) map[key] = [];
+      map[key].push(node);
+      rhythmNodeById[node.id] = node;
+      if (node.tz && rhythmTzList.indexOf(node.tz) < 0) rhythmTzList.push(node.tz);
+    }
+
+    function prepareRhythmData() {
+      if (!microRhythmNodesCache.length) microRhythmNodesCache = microRhythmNodes();
+      rhythmClusterSets = {
+        city: {
+          far: clusterRhythmNodes(internetNodes, "far"),
+          mid: clusterRhythmNodes(internetNodes, "mid"),
+          near: clusterRhythmNodes(internetNodes, "near")
+        },
+        micro: {
+          far: clusterRhythmNodes(microRhythmNodesCache, "far"),
+          mid: clusterRhythmNodes(microRhythmNodesCache, "mid"),
+          near: clusterRhythmNodes(microRhythmNodesCache, "near")
+        }
+      };
+      infraClusterSets = {
+        far: clusterRhythmNodes(infraNodes, "far"),
+        mid: clusterRhythmNodes(infraNodes, "mid"),
+        near: clusterRhythmNodes(infraNodes, "near")
+      };
+      airportClusterSets = {
+        far: clusterRhythmNodes(airportNodes, "far"),
+        mid: clusterRhythmNodes(airportNodes, "mid"),
+        near: clusterRhythmNodes(airportNodes, "near")
+      };
+      rebuildRhythmIndex();
+    }
+
+    function activeRhythmNodes() {
+      if (layerMode === "infra") return infraNodes;
+      if (layerMode === "airports") return airportNodes;
+      return internetNodes;
+    }
+
+    function rebuildRhythmIndex() {
+      rhythmGrid = {};
+      rhythmNodeById = {};
+      rhythmTzList = [];
+      var i;
+      var active = activeRhythmNodes();
+      for (i = 0; i < active.length; i++) indexRhythmNode(rhythmGrid, active[i]);
+      if (layerMode === "cities") {
+        for (i = 0; i < microRhythmNodesCache.length; i++) indexRhythmNode(rhythmGrid, microRhythmNodesCache[i]);
+      }
+      var pools = [internetNodes, infraNodes, airportNodes, microRhythmNodesCache];
+      for (var p = 0; p < pools.length; p++) {
+        for (i = 0; i < pools[p].length; i++) {
+          if (pools[p][i].tz && rhythmTzList.indexOf(pools[p][i].tz) < 0) rhythmTzList.push(pools[p][i].tz);
+        }
+      }
+    }
+
+    function warmRhythmClocks(date) {
+      for (var i = 0; i < rhythmTzList.length; i++) localClock(rhythmTzList[i], date);
+    }
+
+    function rhythmPixelRatio() {
+      var renderer = globe && globe.renderer && globe.renderer();
+      var ratio = renderer && typeof renderer.getPixelRatio === "function" ? renderer.getPixelRatio() : 1;
+      return ratio > 0 ? ratio : 1;
+    }
+
+    function fillRhythmPoints(ctors, points, items, altitude, zoom) {
       var count = items.length;
-      var positions = new Float32Array(count * 12);
-      var uvs = new Float32Array(count * 8);
-      var indices = count * 4 > 65535 ? new Uint32Array(count * 6) : new Uint16Array(count * 6);
+      var capacity = Math.max(count, points.userData.capacity || 0, 1);
+      var geometry = points.geometry;
+      var positions = geometry.getAttribute("position");
+      var sizes = geometry.getAttribute("pointSize");
+      if (!positions || !sizes || positions.count < capacity) {
+        var nextPositions = new Float32Array(capacity * 3);
+        var nextSizes = new Float32Array(capacity);
+        if (geometry && geometry.dispose) geometry.dispose();
+        geometry = new ctors.BufferGeometry();
+        geometry.setAttribute("position", new ctors.Attribute(nextPositions, 3));
+        geometry.setAttribute("pointSize", new ctors.Attribute(nextSizes, 1));
+        points.geometry = geometry;
+        points.userData.capacity = capacity;
+        positions = geometry.getAttribute("position");
+        sizes = geometry.getAttribute("pointSize");
+      }
+      var ratio = rhythmPixelRatio();
       for (var i = 0; i < count; i++) {
         var item = items[i];
-        var radius = rhythmRadius(item.weight, item.count) * zoom * (item.tierScale || 1);
-        writeRhythmQuad(positions, uvs, indices, i, item.node.lat, item.node.lng, altitude, radius);
+        var pos = globe.getCoords(item.node.lat, item.node.lng, altitude);
+        positions.setXYZ(i, pos.x, pos.y, pos.z);
+        var px = rhythmPixelSize(item.weight, item.count) * zoom * (item.tierScale || 1);
+        sizes.setX(i, Math.max(1.2, px) * ratio);
       }
-      var geometry = new ctors.BufferGeometry();
-      geometry.setAttribute("position", new ctors.Attribute(positions, 3));
-      geometry.setAttribute("uv", new ctors.Attribute(uvs, 2));
-      geometry.setIndex(Array.prototype.slice.call(indices));
-      if (mesh.geometry && mesh.geometry.dispose) mesh.geometry.dispose();
-      mesh.geometry = geometry;
-      mesh.visible = count > 0;
+      positions.needsUpdate = true;
+      sizes.needsUpdate = true;
+      if (geometry.setDrawRange) geometry.setDrawRange(0, count);
+      points.userData.count = count;
     }
 
     function microRhythmNodes() {
@@ -1394,84 +1530,203 @@
     }
 
     function ensureRhythmLayerMeshes(ctors) {
-      if (internetMeshes.length) return;
+      var bands = ["far", "mid", "near"];
       var tiers = ["active", "transition", "quiet"];
-      for (var i = 0; i < tiers.length; i++) {
-        var cityMesh = new ctors.Mesh(new ctors.BufferGeometry(), rhythmMaterials[tiers[i]]);
-        cityMesh.raycast = function () {};
-        cityMesh.frustumCulled = false;
-        cityMesh.renderOrder = 3;
-        cityMesh.userData = { tier: tiers[i], micro: false };
-        globe.scene().add(cityMesh);
-        internetMeshes.push(cityMesh);
-        var microMesh = new ctors.Mesh(new ctors.BufferGeometry(), rhythmMaterials[tiers[i]]);
-        microMesh.raycast = function () {};
-        microMesh.frustumCulled = false;
-        microMesh.renderOrder = 4;
-        microMesh.userData = { tier: tiers[i], micro: true };
-        microMesh.visible = false;
-        globe.scene().add(microMesh);
-        internetMeshes.push(microMesh);
+      if (internetMeshes.length) {
+        if (!infraMeshes.length) {
+          for (var ib0 = 0; ib0 < bands.length; ib0++) {
+            for (var it0 = 0; it0 < tiers.length; it0++) {
+              var infraPoints0 = new ctors.Points(new ctors.BufferGeometry(), rhythmMaterials[tiers[it0]]);
+              infraPoints0.raycast = function () {};
+              infraPoints0.frustumCulled = false;
+              infraPoints0.renderOrder = 3;
+              infraPoints0.visible = false;
+              infraPoints0.userData = { tier: tiers[it0], micro: false, band: bands[ib0], capacity: 0, count: 0, infra: true };
+              globe.scene().add(infraPoints0);
+              infraMeshes.push(infraPoints0);
+            }
+          }
+        }
+        if (!airportMeshes.length) {
+          for (var ab0 = 0; ab0 < bands.length; ab0++) {
+            for (var at0 = 0; at0 < tiers.length; at0++) {
+              var airportPoints0 = new ctors.Points(new ctors.BufferGeometry(), rhythmMaterials[tiers[at0]]);
+              airportPoints0.raycast = function () {};
+              airportPoints0.frustumCulled = false;
+              airportPoints0.renderOrder = 3;
+              airportPoints0.visible = false;
+              airportPoints0.userData = { tier: tiers[at0], micro: false, band: bands[ab0], capacity: 0, count: 0, airports: true };
+              globe.scene().add(airportPoints0);
+              airportMeshes.push(airportPoints0);
+            }
+          }
+        }
+        return;
+      }
+      for (var b = 0; b < bands.length; b++) {
+        for (var i = 0; i < tiers.length; i++) {
+          var cityPoints = new ctors.Points(new ctors.BufferGeometry(), rhythmMaterials[tiers[i]]);
+          cityPoints.raycast = function () {};
+          cityPoints.frustumCulled = false;
+          cityPoints.renderOrder = 3;
+          cityPoints.visible = false;
+          cityPoints.userData = { tier: tiers[i], micro: false, band: bands[b], capacity: 0, count: 0 };
+          globe.scene().add(cityPoints);
+          internetMeshes.push(cityPoints);
+          var microPoints = new ctors.Points(new ctors.BufferGeometry(), rhythmMaterials[tiers[i]]);
+          microPoints.raycast = function () {};
+          microPoints.frustumCulled = false;
+          microPoints.renderOrder = 4;
+          microPoints.userData = { tier: tiers[i], micro: true, band: bands[b], capacity: 0, count: 0 };
+          microPoints.visible = false;
+          globe.scene().add(microPoints);
+          internetMeshes.push(microPoints);
+        }
+      }
+      if (infraMeshes.length) return;
+      for (var ib = 0; ib < bands.length; ib++) {
+        for (var it = 0; it < tiers.length; it++) {
+          var infraPoints = new ctors.Points(new ctors.BufferGeometry(), rhythmMaterials[tiers[it]]);
+          infraPoints.raycast = function () {};
+          infraPoints.frustumCulled = false;
+          infraPoints.renderOrder = 3;
+          infraPoints.visible = false;
+          infraPoints.userData = { tier: tiers[it], micro: false, band: bands[ib], capacity: 0, count: 0, infra: true };
+          globe.scene().add(infraPoints);
+          infraMeshes.push(infraPoints);
+        }
+      }
+      if (airportMeshes.length) return;
+      for (var ab = 0; ab < bands.length; ab++) {
+        for (var at = 0; at < tiers.length; at++) {
+          var airportPoints = new ctors.Points(new ctors.BufferGeometry(), rhythmMaterials[tiers[at]]);
+          airportPoints.raycast = function () {};
+          airportPoints.frustumCulled = false;
+          airportPoints.renderOrder = 3;
+          airportPoints.visible = false;
+          airportPoints.userData = { tier: tiers[at], micro: false, band: bands[ab], capacity: 0, count: 0, airports: true };
+          globe.scene().add(airportPoints);
+          airportMeshes.push(airportPoints);
+        }
+      }
+    }
+
+    function rhythmBandZoom(band) {
+      if (band === "near") return rhythmScaleForAltitude(0.85);
+      if (band === "mid") return rhythmScaleForAltitude(1.45);
+      return rhythmScaleForAltitude(FOCUS_ALTITUDE);
+    }
+
+    function syncRhythmVisibility(pov) {
+      if (!globe) return;
+      var altitude = pov && typeof pov.altitude === "number" ? pov.altitude : null;
+      if (altitude == null) {
+        var current = globe.pointOfView();
+        altitude = current && typeof current.altitude === "number" ? current.altitude : FOCUS_ALTITUDE;
+      }
+      rhythmClusterBand = clusterBandForAltitude(altitude);
+      microRhythmVisible = altitude < MICROSTATE_VISIBLE_ALTITUDE;
+      var citiesOn = layerMode === "cities";
+      var infraOn = layerMode === "infra";
+      var airportsOn = layerMode === "airports";
+      for (var i = 0; i < internetMeshes.length; i++) {
+        var mesh = internetMeshes[i];
+        var show = citiesOn && mesh.userData.band === rhythmClusterBand && mesh.userData.count > 0;
+        if (mesh.userData.micro && (!microRhythmVisible || !citiesOn)) show = false;
+        mesh.visible = show;
+      }
+      for (i = 0; i < infraMeshes.length; i++) {
+        var infraMesh = infraMeshes[i];
+        infraMesh.visible = infraOn && infraMesh.userData.band === rhythmClusterBand && infraMesh.userData.count > 0;
+      }
+      for (i = 0; i < airportMeshes.length; i++) {
+        var airportMesh = airportMeshes[i];
+        airportMesh.visible = airportsOn && airportMesh.userData.band === rhythmClusterBand && airportMesh.userData.count > 0;
       }
     }
 
     function renderInternetNodes() {
       if (!globe || typeof globe.scene !== "function") return;
-      var ctors = presenceThree();
+      var ctors = ensurePointCtors();
       if (!ctors) return;
       if (!ensureRhythmMaterials(ctors)) return;
       if (!internetGroup) internetGroup = { meshes: [] };
       if (!microRhythmNodesCache.length) microRhythmNodesCache = microRhythmNodes();
+      if (!rhythmClusterSets) prepareRhythmData();
       ensureRhythmLayerMeshes(ctors);
       applyRhythmColors(new Date());
-      syncMicroRhythmVisibility();
-      rhythmLayerReady = internetNodes.length > 0 && internetMeshes.length === 6;
+      syncRhythmVisibility();
+      rhythmLayerReady = internetNodes.length > 0 && internetMeshes.length === 18 && (!infraNodes.length || infraMeshes.length === 9) && (!airportNodes.length || airportMeshes.length === 9);
+    }
+
+    function bucketRhythmClusters(clusters, date) {
+      var buckets = { active: [], transition: [], quiet: [] };
+      for (var i = 0; i < clusters.length; i++) {
+        var item = clusters[i];
+        var tier = localClock(item.node.tz, date).tier;
+        buckets[tier].push({
+          node: item.node,
+          count: item.count,
+          weight: item.weight,
+          tierScale: rhythmTierScale(tier)
+        });
+      }
+      return buckets;
     }
 
     function applyRhythmColors(date) {
       if (!globe || !rhythmMaterials || !internetMeshes.length) return;
-      var pov = globe.pointOfView && globe.pointOfView();
-      var altitude = pov && typeof pov.altitude === "number" ? pov.altitude : FOCUS_ALTITUDE;
-      var zoom = rhythmScaleForAltitude(altitude);
-      rhythmClusterBand = clusterBandForAltitude(altitude);
-      microRhythmVisible = altitude < MICROSTATE_VISIBLE_ALTITUDE;
-      var cityBuckets = { active: [], transition: [], quiet: [] };
-      var microBuckets = { active: [], transition: [], quiet: [] };
-      var cityClusters = clusterRhythmNodes(internetNodes, rhythmClusterBand);
-      var i;
-      for (i = 0; i < cityClusters.length; i++) {
-        var city = cityClusters[i];
-        var cityTier = localClock(city.node.tz, date).tier;
-        cityBuckets[cityTier].push({
-          node: city.node,
-          count: city.count,
-          weight: city.weight,
-          tierScale: rhythmTierScale(cityTier)
-        });
-      }
-      if (microRhythmVisible) {
-        var microClusters = clusterRhythmNodes(microRhythmNodesCache, rhythmClusterBand);
-        for (i = 0; i < microClusters.length; i++) {
-          var micro = microClusters[i];
-          var microTier = localClock(micro.node.tz, date).tier;
-          microBuckets[microTier].push({
-            node: micro.node,
-            count: micro.count,
-            weight: micro.weight,
-            tierScale: rhythmTierScale(microTier)
-          });
+      if (!rhythmClusterSets) prepareRhythmData();
+      warmRhythmClocks(date);
+      var ctors = rhythmPointCtors || ensurePointCtors();
+      if (!ctors) return;
+      var bands = ["far", "mid", "near"];
+      for (var b = 0; b < bands.length; b++) {
+        var band = bands[b];
+        var zoom = rhythmBandZoom(band);
+        var cityBuckets = bucketRhythmClusters(rhythmClusterSets.city[band] || [], date);
+        var microBuckets = bucketRhythmClusters(rhythmClusterSets.micro[band] || [], date);
+        for (var i = 0; i < internetMeshes.length; i++) {
+          var mesh = internetMeshes[i];
+          if (mesh.userData.band !== band) continue;
+          var tier = mesh.userData.tier;
+          var items = mesh.userData.micro ? microBuckets[tier] : cityBuckets[tier];
+          mesh.material = rhythmMaterials[tier];
+          fillRhythmPoints(ctors, mesh, items || [], mesh.userData.micro ? MICRO_ALTITUDE : INTERNET_ALTITUDE, zoom);
+          mesh.userData.count = (items || []).length;
         }
       }
-      var ctors = presenceThree();
-      if (!ctors) return;
-      for (i = 0; i < internetMeshes.length; i++) {
-        var mesh = internetMeshes[i];
-        var tier = mesh.userData.tier;
-        var items = mesh.userData.micro ? microBuckets[tier] : cityBuckets[tier];
-        mesh.material = rhythmMaterials[tier];
-        fillRhythmMesh(ctors, mesh, items || [], mesh.userData.micro ? MICRO_ALTITUDE : INTERNET_ALTITUDE, zoom);
-        if (mesh.userData.micro && !microRhythmVisible) mesh.visible = false;
+      if (!infraClusterSets) prepareRhythmData();
+      for (b = 0; b < bands.length; b++) {
+        var infraBand = bands[b];
+        var infraZoom = rhythmBandZoom(infraBand);
+        var infraBuckets = bucketRhythmClusters((infraClusterSets && infraClusterSets[infraBand]) || [], date);
+        for (i = 0; i < infraMeshes.length; i++) {
+          var infraMesh = infraMeshes[i];
+          if (infraMesh.userData.band !== infraBand) continue;
+          var infraTier = infraMesh.userData.tier;
+          var infraItems = infraBuckets[infraTier] || [];
+          infraMesh.material = rhythmMaterials[infraTier];
+          fillRhythmPoints(ctors, infraMesh, infraItems, INTERNET_ALTITUDE, infraZoom);
+          infraMesh.userData.count = infraItems.length;
+        }
       }
+      if (!airportClusterSets) prepareRhythmData();
+      for (b = 0; b < bands.length; b++) {
+        var airportBand = bands[b];
+        var airportZoom = rhythmBandZoom(airportBand);
+        var airportBuckets = bucketRhythmClusters((airportClusterSets && airportClusterSets[airportBand]) || [], date);
+        for (i = 0; i < airportMeshes.length; i++) {
+          var airportMesh = airportMeshes[i];
+          if (airportMesh.userData.band !== airportBand) continue;
+          var airportTier = airportMesh.userData.tier;
+          var airportItems = airportBuckets[airportTier] || [];
+          airportMesh.material = rhythmMaterials[airportTier];
+          fillRhythmPoints(ctors, airportMesh, airportItems, INTERNET_ALTITUDE, airportZoom);
+          airportMesh.userData.count = airportItems.length;
+        }
+      }
+      syncRhythmVisibility();
     }
 
     function rhythmScaleForAltitude(altitude) {
@@ -1496,18 +1751,11 @@
     }
 
     function applyRhythmScale(altitude) {
-      applyRhythmColors(new Date());
+      syncRhythmVisibility(typeof altitude === "number" ? { altitude: altitude } : null);
     }
 
     function syncMicroRhythmVisibility(pov) {
-      if (!globe) return;
-      var altitude = pov && typeof pov.altitude === "number" ? pov.altitude : null;
-      if (altitude == null) {
-        var current = globe.pointOfView();
-        altitude = current && typeof current.altitude === "number" ? current.altitude : FOCUS_ALTITUDE;
-      }
-      microRhythmVisible = altitude < MICROSTATE_VISIBLE_ALTITUDE;
-      applyRhythmScale(altitude);
+      syncRhythmVisibility(pov);
     }
 
     function visibleRhythmNodes() {
@@ -1525,14 +1773,28 @@
     }
 
     function nearestRhythmNode(lat, lng, maxDeg) {
-      var nodes = visibleRhythmNodes();
+      if (!rhythmGrid) prepareRhythmData();
       var best = null;
       var bestDist = maxDeg;
-      for (var i = 0; i < nodes.length; i++) {
-        var dist = angularDistance(lat, lng, nodes[i].lat, nodes[i].lng);
-        if (dist <= bestDist) {
-          best = nodes[i];
-          bestDist = dist;
+      var reach = Math.ceil(maxDeg / 2) + 1;
+      var lat0 = Math.floor((Math.max(-90, Math.min(89.999, lat)) + 90) / 2);
+      var lng0 = Math.floor(((((lng + 180) % 360) + 360) % 360) / 2);
+      for (var dy = -reach; dy <= reach; dy++) {
+        var latCell = lat0 + dy;
+        if (latCell < 0 || latCell > 89) continue;
+        for (var dx = -reach; dx <= reach; dx++) {
+          var lngCell = ((lng0 + dx) % 180 + 180) % 180;
+          var bucket = rhythmGrid[latCell + ":" + lngCell];
+          if (!bucket) continue;
+          for (var i = 0; i < bucket.length; i++) {
+            var node = bucket[i];
+            if (node.micro && (!microRhythmVisible || layerMode !== "cities")) continue;
+            var dist = angularDistance(lat, lng, node.lat, node.lng);
+            if (dist <= bestDist) {
+              best = node;
+              bestDist = dist;
+            }
+          }
         }
       }
       return best;
@@ -1541,13 +1803,92 @@
     function showCityLabel(node) {
       if (!ui.city) return;
       if (!node) {
+        if (!cityLabelKey && ui.city.hidden) return;
+        cityLabelKey = "";
         ui.city.hidden = true;
         ui.city.textContent = "";
         return;
       }
       var clock = localClock(node.tz, new Date());
+      var text;
+      if (node.airportType === "large" || node.airportType === "medium") {
+        var code = node.iata || node.icao || "";
+        var airportLabel = node.airportType === "large" ? "대형 공항" : "중형 공항";
+        var airportPlace = [node.city, node.countryKo].filter(Boolean).join(", ");
+        text = node.nameKo + (code ? " · " + code : "") + " · " + airportLabel + (airportPlace ? " · " + airportPlace : "") + " · 현지 " + clock.hhmm;
+      } else if (node.kind === "landing") {
+        var kindLabel = "해저케이블 거점";
+        var place = [node.city, node.countryKo].filter(Boolean).join(", ");
+        text = node.nameKo + " · " + kindLabel + (place ? " · " + place : "") + " · 현지 " + clock.hhmm;
+      } else {
+        text = node.nameKo + ", " + node.countryKo + " · 현지 " + clock.hhmm;
+      }
+      var key = node.id + "|" + clock.hhmm;
+      if (key === cityLabelKey && !ui.city.hidden && ui.city.textContent === text) return;
+      cityLabelKey = key;
       ui.city.hidden = false;
-      ui.city.textContent = node.nameKo + ", " + node.countryKo + " · 현지 " + clock.hhmm;
+      ui.city.textContent = text;
+    }
+
+    function scheduleCityLabel() {
+      var now = Date.now();
+      if (now - cityLabelAt < 150) {
+        if (!cityLabelTimer) {
+          cityLabelTimer = global.setTimeout(function () {
+            cityLabelTimer = 0;
+            cityLabelAt = Date.now();
+            refreshCityLabel();
+          }, 150);
+        }
+        return;
+      }
+      cityLabelAt = now;
+      refreshCityLabel();
+    }
+
+    function updateModeButtons() {
+      if (ui.modeCities) {
+        var citiesActive = layerMode === "cities";
+        ui.modeCities.classList.toggle("is-active", citiesActive);
+        ui.modeCities.setAttribute("aria-pressed", citiesActive ? "true" : "false");
+      }
+      if (ui.modeInfra) {
+        var infraActive = layerMode === "infra";
+        ui.modeInfra.classList.toggle("is-active", infraActive);
+        ui.modeInfra.setAttribute("aria-pressed", infraActive ? "true" : "false");
+      }
+      if (ui.modeAirports) {
+        var airportsActive = layerMode === "airports";
+        ui.modeAirports.classList.toggle("is-active", airportsActive);
+        ui.modeAirports.setAttribute("aria-pressed", airportsActive ? "true" : "false");
+      }
+    }
+
+    function setLayerMode(next) {
+      var mode = next === "infra" || next === "airports" ? next : "cities";
+      if (layerMode === mode) return;
+      layerMode = mode;
+      selectedCityId = "";
+      cityLabelKey = "";
+      if (!rhythmClusterSets || !infraClusterSets || !airportClusterSets) prepareRhythmData();
+      else rebuildRhythmIndex();
+      updateModeButtons();
+      syncRhythmVisibility();
+      refreshCityLabel();
+      state.onLayerMode(layerMode);
+      wakeRenderer(1400);
+    }
+
+    function onModeCities() {
+      setLayerMode("cities");
+    }
+
+    function onModeInfra() {
+      setLayerMode("infra");
+    }
+
+    function onModeAirports() {
+      setLayerMode("airports");
     }
 
     function refreshCityLabel() {
@@ -1557,10 +1898,12 @@
       }
       var node = null;
       if (selectedCityId) {
-        var nodes = visibleRhythmNodes();
-        for (var i = 0; i < nodes.length; i++) {
-          if (nodes[i].id === selectedCityId) node = nodes[i];
-        }
+        if (!rhythmNodeById) prepareRhythmData();
+        node = rhythmNodeById[selectedCityId] || null;
+        if (node && node.micro && (!microRhythmVisible || layerMode !== "cities")) node = null;
+        if (node && layerMode === "infra" && node.kind !== "landing") node = null;
+        if (node && layerMode === "airports" && node.airportType !== "large" && node.airportType !== "medium") node = null;
+        if (node && layerMode === "cities" && (node.kind === "landing" || node.airportType === "large" || node.airportType === "medium")) node = null;
       }
       if (!node) {
         var pov = globe.pointOfView();
@@ -1595,6 +1938,7 @@
       updateNightLayer(now);
       if (rhythmMaterials) applyRhythmColors(now);
       refreshCityLabel();
+      wakeRenderer(1400);
     }
 
     function stopRhythmClock() {
@@ -1613,13 +1957,104 @@
       }, 60000);
     }
 
+    function poseSignature() {
+      if (!globe || typeof globe.pointOfView !== "function") return "";
+      var pov = globe.pointOfView() || {};
+      var camera = globe.camera && globe.camera();
+      var up = camera && camera.up ? camera.up : null;
+      return [
+        Number(pov.lat || 0).toFixed(4),
+        Number(pov.lng || 0).toFixed(4),
+        Number(pov.altitude || 0).toFixed(4),
+        up ? Number(up.x).toFixed(4) : "0",
+        up ? Number(up.y).toFixed(4) : "0",
+        up ? Number(up.z).toFixed(4) : "0"
+      ].join(",");
+    }
+
+    function stopRenderMonitor() {
+      if (renderMonitorRaf) {
+        global.cancelAnimationFrame(renderMonitorRaf);
+        renderMonitorRaf = 0;
+      }
+    }
+
+    function pauseGlobeRenderer() {
+      stopRenderMonitor();
+      if (!globe || typeof globe.pauseAnimation !== "function") return;
+      try { globe.pauseAnimation(); } catch (err) {}
+    }
+
+    function watchRenderer() {
+      renderMonitorRaf = 0;
+      if (destroyed || document.hidden || !globe) return;
+      var pose = poseSignature();
+      var moving = pose !== renderLastPose;
+      renderLastPose = pose;
+      if (renderPointerActive || moving) renderAwakeUntil = Date.now() + 1400;
+      if (Date.now() < renderAwakeUntil) {
+        renderMonitorRaf = global.requestAnimationFrame(watchRenderer);
+        return;
+      }
+      pauseGlobeRenderer();
+    }
+
+    function wakeRenderer(graceMs) {
+      if (destroyed || document.hidden || !globe) return;
+      renderAwakeUntil = Math.max(renderAwakeUntil, Date.now() + (graceMs || 1400));
+      if (typeof globe.resumeAnimation === "function") {
+        try { globe.resumeAnimation(); } catch (err) {}
+      }
+      if (!renderMonitorRaf) renderMonitorRaf = global.requestAnimationFrame(watchRenderer);
+    }
+
+    function onContextLost(event) {
+      if (event && event.preventDefault) event.preventDefault();
+      pauseGlobeRenderer();
+      stopRhythmClock();
+      if (ui.recover) ui.recover.hidden = false;
+    }
+
+    function onContextRestored() {
+      if (ui.recover) ui.recover.hidden = true;
+      applyPixelRatio();
+      if (sceneRevealed) refreshRhythm();
+      wakeRenderer(1400);
+      scheduleRhythmClock();
+    }
+
+    function onRecoverClick() {
+      global.location.reload();
+    }
+
+    function bindContextCanvas() {
+      var renderer = globe && globe.renderer && globe.renderer();
+      var canvas = renderer && renderer.domElement;
+      if (!canvas || canvas === contextCanvas) return;
+      unbindContextCanvas();
+      contextCanvas = canvas;
+      contextCanvas.addEventListener("webglcontextlost", onContextLost, false);
+      contextCanvas.addEventListener("webglcontextrestored", onContextRestored, false);
+    }
+
+    function unbindContextCanvas() {
+      if (!contextCanvas) return;
+      contextCanvas.removeEventListener("webglcontextlost", onContextLost, false);
+      contextCanvas.removeEventListener("webglcontextrestored", onContextRestored, false);
+      contextCanvas = null;
+    }
+
     function onRhythmVisibility() {
       if (document.hidden) {
         stopRhythmClock();
+        renderPointerActive = false;
+        if (freeRotate && freeRotate.stop) freeRotate.stop();
+        pauseGlobeRenderer();
         return;
       }
       refreshRhythm();
       scheduleRhythmClock();
+      wakeRenderer(1400);
     }
 
     function startRhythmClock() {
@@ -1628,8 +2063,19 @@
       document.addEventListener("visibilitychange", onRhythmVisibility);
     }
 
+    function disposeMaterial(material) {
+      if (!material) return;
+      if (material.map && material.map.dispose) material.map.dispose();
+      if (material.dispose) material.dispose();
+    }
+
     function clearRhythmLayer() {
       stopRhythmClock();
+      stopRenderMonitor();
+      if (cityLabelTimer) {
+        global.clearTimeout(cityLabelTimer);
+        cityLabelTimer = 0;
+      }
       document.removeEventListener("visibilitychange", onRhythmVisibility);
       var i;
       if (globe && typeof globe.scene === "function") {
@@ -1638,24 +2084,42 @@
           if (internetMeshes[i].geometry && internetMeshes[i].geometry.dispose) internetMeshes[i].geometry.dispose();
           scene.remove(internetMeshes[i]);
         }
+        for (i = 0; i < infraMeshes.length; i++) {
+          if (infraMeshes[i].geometry && infraMeshes[i].geometry.dispose) infraMeshes[i].geometry.dispose();
+          scene.remove(infraMeshes[i]);
+        }
+        for (i = 0; i < airportMeshes.length; i++) {
+          if (airportMeshes[i].geometry && airportMeshes[i].geometry.dispose) airportMeshes[i].geometry.dispose();
+          scene.remove(airportMeshes[i]);
+        }
         for (i = 0; i < microRhythmMeshes.length; i++) scene.remove(microRhythmMeshes[i].mesh);
       }
       internetMeshes = [];
+      infraMeshes = [];
+      airportMeshes = [];
       microRhythmMeshes = [];
       microRhythmNodesCache = [];
       rhythmClusterBand = "";
+      rhythmClusterSets = null;
+      infraClusterSets = null;
+      airportClusterSets = null;
+      rhythmGrid = null;
+      rhythmNodeById = null;
+      rhythmTzList = [];
+      rhythmPointCtors = null;
+      rhythmParticleProbe = false;
       rhythmLayerReady = false;
       internetGroup = null;
       nightMesh = null;
       nightUniforms = null;
       if (rhythmMaterials) {
-        if (rhythmMaterials.active && rhythmMaterials.active.dispose) rhythmMaterials.active.dispose();
-        if (rhythmMaterials.transition && rhythmMaterials.transition.dispose) rhythmMaterials.transition.dispose();
-        if (rhythmMaterials.quiet && rhythmMaterials.quiet.dispose) rhythmMaterials.quiet.dispose();
+        disposeMaterial(rhythmMaterials.active);
+        disposeMaterial(rhythmMaterials.transition);
+        disposeMaterial(rhythmMaterials.quiet);
       }
       if (presenceMaterials) {
-        if (presenceMaterials.amber && presenceMaterials.amber.dispose) presenceMaterials.amber.dispose();
-        if (presenceMaterials.ring && presenceMaterials.ring.dispose) presenceMaterials.ring.dispose();
+        disposeMaterial(presenceMaterials.amber);
+        disposeMaterial(presenceMaterials.ring);
       }
       if (pinTexture && pinTexture.dispose) pinTexture.dispose();
       rhythmMaterials = null;
@@ -1701,6 +2165,7 @@
       if (!globe || !globe.renderer) return;
       var renderer = globe.renderer();
       if (renderer && renderer.setPixelRatio) renderer.setPixelRatio(pixelRatio());
+      if (rhythmMaterials && internetMeshes.length) applyRhythmColors(new Date());
     }
 
     function hostSize() {
@@ -1713,6 +2178,7 @@
     function resize() {
       if (destroyed) return;
       var size = hostSize();
+      wakeRenderer(1400);
       drawSpaceBackground(ui.space, size.width, size.height);
       if (!globe) return;
       globe.width(size.width).height(size.height);
@@ -1774,6 +2240,11 @@
       if (rhythmRetryTimer) {
         clearTimeout(rhythmRetryTimer);
         rhythmRetryTimer = null;
+      }
+      stopRenderMonitor();
+      if (cityLabelTimer) {
+        global.clearTimeout(cityLabelTimer);
+        cityLabelTimer = 0;
       }
     }
 
@@ -2580,6 +3051,7 @@
       var country = countryFocus(next);
       if (globe) {
         if (freeRotate) freeRotate.fly(!!resetNorth, 700);
+        wakeRenderer(2200);
         globe.pointOfView({
           lat: country.lat,
           lng: country.lng,
@@ -2957,6 +3429,8 @@
       pointerStart = pointerPos(event);
       lastTap = false;
       pinTapHandled = false;
+      renderPointerActive = true;
+      wakeRenderer(1400);
     }
 
     function onPointerMove(event) {
@@ -2967,6 +3441,8 @@
       if ((dx * dx + dy * dy) >= (GLOBE_TAP_DRAG_PX * GLOBE_TAP_DRAG_PX)) {
         pointerStart.dragged = true;
         clearPendingGlobeTap();
+        wakeRenderer(1400);
+        scheduleCityLabel();
       }
     }
 
@@ -2986,6 +3462,13 @@
       if (lastTap) selectCityNearTap();
       else refreshCityLabel();
       pointerStart = null;
+      renderPointerActive = false;
+      wakeRenderer(1400);
+    }
+
+    function onGlobeWheel() {
+      wakeRenderer(1400);
+      scheduleCityLabel();
     }
 
     function bindUi() {
@@ -3005,10 +3488,15 @@
       ui.zoomIn.addEventListener("click", onZoomIn);
       ui.zoomOut.addEventListener("click", onZoomOut);
       ui.zoomReset.addEventListener("click", onZoomReset);
+      if (ui.modeCities) ui.modeCities.addEventListener("click", onModeCities);
+      if (ui.modeInfra) ui.modeInfra.addEventListener("click", onModeInfra);
+      if (ui.modeAirports) ui.modeAirports.addEventListener("click", onModeAirports);
+      if (ui.recoverBtn) ui.recoverBtn.addEventListener("click", onRecoverClick);
       container.addEventListener("pointerdown", onPointerDown, true);
       container.addEventListener("pointermove", onPointerMove, true);
       container.addEventListener("pointerup", onPointerUp, true);
       container.addEventListener("pointercancel", onPointerUp, true);
+      ui.stage.addEventListener("wheel", onGlobeWheel, { passive: true });
     }
 
     function unbindUi() {
@@ -3028,6 +3516,11 @@
       ui.zoomIn.removeEventListener("click", onZoomIn);
       ui.zoomOut.removeEventListener("click", onZoomOut);
       ui.zoomReset.removeEventListener("click", onZoomReset);
+      if (ui.modeCities) ui.modeCities.removeEventListener("click", onModeCities);
+      if (ui.modeInfra) ui.modeInfra.removeEventListener("click", onModeInfra);
+      if (ui.modeAirports) ui.modeAirports.removeEventListener("click", onModeAirports);
+      if (ui.recoverBtn) ui.recoverBtn.removeEventListener("click", onRecoverClick);
+      ui.stage.removeEventListener("wheel", onGlobeWheel);
       container.removeEventListener("pointerdown", onPointerDown, true);
       container.removeEventListener("pointermove", onPointerMove, true);
       container.removeEventListener("pointerup", onPointerUp, true);
@@ -3106,10 +3599,13 @@
         syncMicroOutlineVisibility(pov);
         syncMicroRhythmVisibility(pov);
         syncPresenceScale(pov);
-        refreshCityLabel();
+        wakeRenderer(1400);
+        scheduleCityLabel();
       });
       applyPixelRatio();
+      bindContextCanvas();
       resize();
+      wakeRenderer(1600);
       globe.pointOfView({ lat: 22, lng: 18, altitude: FOCUS_ALTITUDE }, 0);
       viewApplied = true;
       syncMicroOutlineVisibility();
@@ -3191,13 +3687,18 @@
       probeTexture(state.satelliteTextureUrl, loadSignal),
       loadGeoJson(state.countriesGeoJsonUrl, loadSignal),
       loadGeoJson(state.microstatesGeoJsonUrl, loadSignal),
-      loadInternetNodes(state.internetNodesUrl, loadSignal)
+      loadInternetNodes(state.internetNodesUrl, loadSignal),
+      loadInternetNodes(state.infraNodesUrl, loadSignal),
+      loadInternetNodes(state.airportNodesUrl, loadSignal)
     ]).then(function (result) {
       if (destroyed || (loadSignal && loadSignal.aborted)) return;
       if (result[0]) state.satelliteTextureUrl = result[0];
       ingestGeoJson(result[1]);
       ingestMicroGeoJson(result[2]);
       internetNodes = Array.isArray(result[3]) ? result[3] : [];
+      infraNodes = Array.isArray(result[4]) ? result[4] : [];
+      airportNodes = Array.isArray(result[5]) ? result[5] : [];
+      prepareRhythmData();
       setupGlobe(!!result[0]);
     });
 
@@ -3248,8 +3749,11 @@
           try { loadAbort.abort(); } catch (abortErr) {}
         }
         cancelRevealWork();
+        unbindContextCanvas();
         clearRhythmLayer();
         internetNodes = [];
+        infraNodes = [];
+        airportNodes = [];
         clearPendingGlobeTap();
         closeFlatOverlay();
         cancelFlatRedraw();

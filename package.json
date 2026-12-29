@@ -7,6 +7,9 @@
     "dev": "next dev",
     "dev:legacy": "npx --yes serve -l 4173 www",
     "build": "next build",
+    "build:nodes": "node scripts/build-global-nodes.mjs",
+    "build:infra": "node scripts/build-infra-nodes.mjs",
+    "build:airports": "node scripts/build-airports-nodes.mjs",
     "start": "next start",
     "vendor:globe": "node -e \"const fs=require('fs');const path=require('path');const src=path.join('node_modules','globe.gl','dist','globe.gl.min.js');const destDir=path.join('www','vendor');fs.mkdirSync(destDir,{recursive:true});fs.copyFileSync(src,path.join(destDir,'globe.gl.min.js'));console.log('vendored',src,'->',path.join(destDir,'globe.gl.min.js'));\""
   },

@@ -16,3 +16,6 @@ node_modules/
 .next/
 out/
 
+# geonames raw dump
+scripts/raw/
+
