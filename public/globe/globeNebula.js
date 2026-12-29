@@ -2396,6 +2396,7 @@
       var current = globe.pointOfView() || {};
       var altitude = typeof current.altitude === "number" ? current.altitude : FOCUS_ALTITUDE;
       globe.pointOfView({ lat: startCountry.lat, lng: startCountry.lng, altitude: altitude }, 0);
+      if (freeRotate && freeRotate.alignNorth) freeRotate.alignNorth();
       wakeRenderer(1400);
     }
 
@@ -2726,15 +2727,10 @@
         var height = (controls.domElement && controls.domElement.clientHeight) || container.clientHeight || 480;
         var scale = (Math.PI * 2 * controls.rotateSpeed) / height;
         orthogonalize();
+        view.copy(camera.position).normalize();
         if (dx) {
-          east.crossVectors(north, view);
-          if (east.lengthSq() > 1e-6) {
-            right.crossVectors(camera.up, view);
-            facing = right.dot(east) < 0 ? -1 : 1;
-          }
-          turn.setFromAxisAngle(north, -dx * scale * facing);
+          turn.setFromAxisAngle(camera.up, -dx * scale);
           camera.position.applyQuaternion(turn);
-          camera.up.applyQuaternion(turn);
           orthogonalize();
         }
         if (dy) {
@@ -2744,6 +2740,15 @@
           camera.up.applyQuaternion(turn);
           orthogonalize();
         }
+        lastView.copy(camera.position).normalize();
+      }
+
+      function alignNorth() {
+        flight = null;
+        view.copy(camera.position).normalize();
+        camera.up.copy(computeNorthUp());
+        orthogonalize();
+        camera.lookAt(origin);
         lastView.copy(view);
       }
 
@@ -2845,6 +2850,7 @@
           followView();
           flight = resetNorth ? { roll: currentRoll(), start: Date.now(), duration: duration } : null;
         },
+        alignNorth: alignNorth,
         dispose: function () {
           stop();
           flight = null;
@@ -3812,6 +3818,7 @@
       wakeRenderer(1600);
       globe.pointOfView({ lat: 22, lng: 18, altitude: FOCUS_ALTITUDE }, 0);
       if (startCountry) applyStartCountryCamera();
+      else if (freeRotate && freeRotate.alignNorth) freeRotate.alignNorth();
       viewApplied = true;
       syncMicroOutlineVisibility();
       refreshPolygons();
