@@ -2698,6 +2698,7 @@
       var dragId = null;
       var pendingX = 0;
       var pendingY = 0;
+      var twistAngle = null;
       var flight = null;
       var orbitUpdate = controls.update;
 
@@ -2741,6 +2742,28 @@
           orthogonalize();
         }
         lastView.copy(camera.position).normalize();
+      }
+
+      function pointerPair() {
+        var ids = Object.keys(pointers);
+        if (ids.length < 2) return null;
+        var a = pointers[ids[0]];
+        var b = pointers[ids[1]];
+        var dx = b.x - a.x;
+        var dy = b.y - a.y;
+        return {
+          angle: Math.atan2(dy, dx),
+          dist: Math.sqrt(dx * dx + dy * dy)
+        };
+      }
+
+      function rollBy(angle) {
+        if (!angle) return;
+        view.copy(camera.position).normalize();
+        camera.up.applyAxisAngle(view, angle);
+        orthogonalize();
+        camera.lookAt(origin);
+        lastView.copy(view);
       }
 
       function alignNorth() {
@@ -2798,6 +2821,8 @@
         if (pointerCount > 1) {
           pendingX = 0;
           pendingY = 0;
+          var pair = pointerPair();
+          twistAngle = pair && pair.dist >= 24 ? pair.angle : null;
         }
       }
 
@@ -2812,6 +2837,26 @@
         var dy = event.clientY - point.y;
         point.x = event.clientX;
         point.y = event.clientY;
+        if (pointerCount >= 2) {
+          var pair = pointerPair();
+          if (!pair || pair.dist < 24) {
+            twistAngle = null;
+            return;
+          }
+          if (twistAngle == null) {
+            twistAngle = pair.angle;
+            return;
+          }
+          var delta = pair.angle - twistAngle;
+          if (delta > Math.PI) delta -= Math.PI * 2;
+          if (delta < -Math.PI) delta += Math.PI * 2;
+          twistAngle = pair.angle;
+          if (!delta || !controls.enabled) return;
+          flight = null;
+          rollBy(delta);
+          wakeRenderer(1400);
+          return;
+        }
         if (dragId !== event.pointerId || !controls.enabled || (!dx && !dy)) return;
         flight = null;
         pendingX += dx;
@@ -2823,6 +2868,7 @@
         delete pointers[event.pointerId];
         pointerCount = Math.max(0, pointerCount - 1);
         dragId = pointerCount === 1 ? Number(Object.keys(pointers)[0]) : null;
+        if (pointerCount < 2) twistAngle = null;
       }
 
       function stop() {
@@ -2831,6 +2877,7 @@
         dragId = null;
         pendingX = 0;
         pendingY = 0;
+        twistAngle = null;
       }
 
       orthogonalize();
