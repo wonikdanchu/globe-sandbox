@@ -1,5 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createSessionFetch } from "./sessionFetch";
 
 let client: SupabaseClient | null = null;
 
@@ -15,7 +16,8 @@ export function getSupabaseBrowserClient(): SupabaseClient | null {
   try {
     client = createBrowserClient(url, key, {
       // Keep a separate storage key from the anonymous presence client in ../supabase.ts.
-      cookieOptions: { name: "sb-globe-auth-token" }
+      cookieOptions: { name: "sb-globe-auth-token" },
+      global: { fetch: createSessionFetch(key, () => client?.auth ?? null) }
     });
   } catch {
     client = null;
