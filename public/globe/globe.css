@@ -355,3 +355,21 @@
   display: none;
 }
 
+/* On phones the card takes half the width, leaving room for the buttons on the right. */
+@media (max-width: 600px) {
+  .ilc-globe-root .ilc-globe-card {
+    width: min(258px, 50%);
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .ilc-globe-root .ilc-globe-card-title {
+    font-size: 17px;
+  }
+
+  .ilc-globe-root .ilc-globe-card-en,
+  .ilc-globe-root .ilc-globe-card-cities {
+    font-size: 12px;
+  }
+}
+

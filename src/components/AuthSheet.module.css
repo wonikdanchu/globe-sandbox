@@ -437,21 +437,6 @@
   z-index: 21;
 }
 
-/* Rise above an open country card when there is no room beside it. */
-@media (max-width: 380px) {
-  .trigger {
-    bottom: calc(var(--ilc-mode-bottom, 12px) + env(safe-area-inset-bottom, 0px));
-  }
-
-  .letter {
-    bottom: calc(var(--ilc-mode-bottom, 12px) + env(safe-area-inset-bottom, 0px));
-  }
-
-  .activity {
-    bottom: calc(var(--ilc-mode-bottom, 12px) + 50px + env(safe-area-inset-bottom, 0px));
-  }
-}
-
 .activityBtn {
   position: static;
 }
