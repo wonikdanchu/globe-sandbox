@@ -43,11 +43,6 @@
   var MICROSTATE_VISIBLE_ALTITUDE = 1.2;
   var MICROSTATE_SEARCH_ALTITUDE = 0.08;
   var MICROSTATE_CODES = { SG: true, MT: true, MC: true, VA: true };
-  var FLAT_ZOOM_MIN = 1;
-  var FLAT_ZOOM_MAX = 4;
-  var FLAT_DRAG_PX = 6;
-  var FLAT_PIN_HIT_PX = 14;
-  var FLAT_DOUBLE_MS = 280;
   var GLOBE_TAP_DRAG_PX = 6;
   var GLOBE_SINGLE_TAP_MS = 300;
   var RHYTHM_TAP_PAD_PX = 8;
@@ -142,14 +137,6 @@
     var nameKo = (catalog && catalog.nameKo) || displayRegionName(koDisplay, code) || geoName || code || "";
     var nameEn = (catalog && catalog.nameEn) || displayRegionName(enDisplay, code) || geoName || code || "";
     return { code: code, nameKo: nameKo, nameEn: nameEn };
-  }
-
-  function escapeHtml(value) {
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
   }
 
   function resolveIsoA2(props, catalogIndex) {
@@ -255,20 +242,6 @@
     return !!(global.matchMedia && global.matchMedia("(pointer: coarse)").matches);
   }
 
-  function svgIcon(paths) {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths + "</svg>";
-  }
-
-  var ICONS = {
-    close: svgIcon('<path d="M6 6l12 12M18 6L6 18"/>'),
-    search: svgIcon('<circle cx="11" cy="11" r="6.2"/><path d="M16 16.5L20 20.5"/>'),
-    plus: svgIcon('<path d="M12 6v12M6 12h12"/>'),
-    minus: svgIcon('<path d="M6 12h12"/>'),
-    reset: svgIcon('<path d="M7 8H4V5"/><path d="M4.4 8.2A7.2 7.2 0 1 1 5 16.5"/>'),
-    expand: svgIcon('<path d="M8 4H4v4"/><path d="M16 4h4v4"/><path d="M8 20H4v-4"/><path d="M16 20h4v-4"/>'),
-    globe: svgIcon('<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4c2.4 2.6 2.4 13.4 0 16"/><path d="M12 4c-2.4 2.6-2.4 13.4 0 16"/>')
-  };
-
   function seededRandom(seed) {
     var value = seed >>> 0;
     return function () {
@@ -352,26 +325,7 @@
     root.innerHTML =
       '<canvas class="ilc-globe-space" data-ilc-space="1" aria-hidden="true"></canvas>' +
       '<div class="ilc-globe-stage" data-ilc-stage="1"></div>' +
-      '<div class="ilc-globe-flat" data-ilc-flat="1">' +
-        '<canvas data-ilc-flat-canvas="1"></canvas>' +
-      "</div>" +
       '<div class="ilc-globe-ui">' +
-        '<div class="ilc-globe-top">' +
-          '<button type="button" class="ilc-globe-icon-btn" data-ilc-close="1" aria-label="성운 나가기">' + ICONS.close + "</button>" +
-          '<div class="ilc-globe-search-wrap">' +
-            '<label class="ilc-globe-search">' +
-              '<span class="ilc-globe-search-icon">' + ICONS.search + "</span>" +
-              '<input type="search" data-ilc-search="1" placeholder="나라 검색 · 한글/영문/별칭" autocomplete="off" enterkeyhint="search" />' +
-            "</label>" +
-            '<div class="ilc-globe-search-list" data-ilc-results="1"></div>' +
-          "</div>" +
-        "</div>" +
-        '<button type="button" class="ilc-globe-flat-close" data-ilc-flat-close="1" aria-label="지도 닫기">' + ICONS.close + "</button>" +
-        '<div class="ilc-globe-zoom" data-ilc-zoom="1">' +
-          '<button type="button" class="ilc-globe-icon-btn" data-ilc-zoom-in="1" aria-label="지도 확대">' + ICONS.plus + "</button>" +
-          '<button type="button" class="ilc-globe-icon-btn" data-ilc-zoom-out="1" aria-label="지도 축소">' + ICONS.minus + "</button>" +
-          '<button type="button" class="ilc-globe-icon-btn" data-ilc-zoom-reset="1" aria-label="지도 초기화">' + ICONS.reset + "</button>" +
-        "</div>" +
         '<div class="ilc-globe-city" data-ilc-city="1" hidden></div>' +
         '<div class="ilc-globe-mode" data-ilc-mode="1" role="group" aria-label="지도 데이터">' +
           '<button type="button" class="ilc-globe-mode-btn is-active" data-ilc-mode-cities="1" aria-pressed="true">도시</button>' +
@@ -383,68 +337,26 @@
         "</div>" +
         '<div class="ilc-globe-card" data-ilc-card="1">' +
           '<div class="ilc-globe-card-head">' +
-            "<div>" +
-              '<p class="ilc-globe-card-kicker">LOCAL NEBULA</p>' +
-              '<h2 class="ilc-globe-card-title" data-ilc-name-ko="1"></h2>' +
-              '<p class="ilc-globe-card-en" data-ilc-name-en="1"></p>' +
-            "</div>" +
-            '<button type="button" class="ilc-globe-card-close" data-ilc-card-close="1" aria-label="카드 닫기">' + ICONS.close + "</button>" +
+            '<h2 class="ilc-globe-card-title" data-ilc-name-ko="1"></h2>' +
+            '<p class="ilc-globe-card-en" data-ilc-name-en="1"></p>' +
+            '<p class="ilc-globe-card-cities" data-ilc-city-count="1"></p>' +
           "</div>" +
-          '<button type="button" class="ilc-globe-map-btn" data-ilc-map-toggle="1">' + ICONS.expand + "<span data-ilc-map-label=\"1\">지형 펼치기</span></button>" +
         "</div>" +
       "</div>";
 
     return {
       space: root.querySelector("[data-ilc-space]"),
       stage: root.querySelector("[data-ilc-stage]"),
-      flat: root.querySelector("[data-ilc-flat]"),
-      flatCanvas: root.querySelector("[data-ilc-flat-canvas]"),
-      closeBtn: root.querySelector("[data-ilc-close]"),
-      searchInput: root.querySelector("[data-ilc-search]"),
-      results: root.querySelector("[data-ilc-results]"),
-      zoomBar: root.querySelector("[data-ilc-zoom]"),
-      zoomIn: root.querySelector("[data-ilc-zoom-in]"),
-      zoomOut: root.querySelector("[data-ilc-zoom-out]"),
-      zoomReset: root.querySelector("[data-ilc-zoom-reset]"),
-      flatClose: root.querySelector("[data-ilc-flat-close]"),
       city: root.querySelector("[data-ilc-city]"),
       modeCities: root.querySelector("[data-ilc-mode-cities]"),
       modeAirports: root.querySelector("[data-ilc-mode-airports]"),
       recover: root.querySelector("[data-ilc-recover]"),
       recoverBtn: root.querySelector("[data-ilc-recover-btn]"),
       card: root.querySelector("[data-ilc-card]"),
-      mapToggle: root.querySelector("[data-ilc-map-toggle]"),
-      mapLabel: root.querySelector("[data-ilc-map-label]"),
-      cardClose: root.querySelector("[data-ilc-card-close]"),
       nameKo: root.querySelector("[data-ilc-name-ko]"),
-      nameEn: root.querySelector("[data-ilc-name-en]")
+      nameEn: root.querySelector("[data-ilc-name-en]"),
+      cityCount: root.querySelector("[data-ilc-city-count]")
     };
-  }
-
-  function includesText(haystack, needle) {
-    return String(haystack || "").toLowerCase().indexOf(needle) !== -1;
-  }
-
-  function searchCatalog(query, countryIndex) {
-    var q = String(query || "").trim().toLowerCase();
-    if (!q) return [];
-    var out = [];
-    var list = (countryIndex && countryIndex.list) || [];
-    for (var i = 0; i < list.length; i++) {
-      var item = list[i];
-      var matched = includesText(item.nameKo, q) || includesText(item.nameEn, q) || includesText(item.isoA2, q);
-      if (!matched && item.aliases) {
-        for (var a = 0; a < item.aliases.length; a++) {
-          if (includesText(item.aliases[a], q)) {
-            matched = true;
-            break;
-          }
-        }
-      }
-      if (matched) out.push(item);
-      if (out.length >= 8) break;
-    }
-    return out;
   }
 
   function unwrapLng(lng, ref) {
@@ -467,65 +379,6 @@
       return out;
     }
     return [];
-  }
-
-  function unwrapPolygons(polygons, refLng) {
-    var result = [];
-    for (var p = 0; p < polygons.length; p++) {
-      var rings = polygons[p] || [];
-      var nextPoly = [];
-      for (var r = 0; r < rings.length; r++) {
-        var ring = rings[r] || [];
-        var nextRing = [];
-        var prev = null;
-        for (var i = 0; i < ring.length; i++) {
-          var lng = Number(ring[i][0]);
-          var lat = Number(ring[i][1]);
-          var unwrapped = prev == null ? unwrapLng(lng, refLng) : unwrapLng(lng, prev);
-          nextRing.push([unwrapped, lat]);
-          prev = unwrapped;
-        }
-        nextPoly.push(nextRing);
-      }
-      result.push(nextPoly);
-    }
-    return result;
-  }
-
-  function polygonsBBox(polygons) {
-    var minLng = Infinity;
-    var maxLng = -Infinity;
-    var minLat = Infinity;
-    var maxLat = -Infinity;
-    for (var p = 0; p < polygons.length; p++) {
-      var rings = polygons[p] || [];
-      for (var r = 0; r < rings.length; r++) {
-        var ring = rings[r] || [];
-        for (var i = 0; i < ring.length; i++) {
-          var lng = ring[i][0];
-          var lat = ring[i][1];
-          if (lng < minLng) minLng = lng;
-          if (lng > maxLng) maxLng = lng;
-          if (lat < minLat) minLat = lat;
-          if (lat > maxLat) maxLat = lat;
-        }
-      }
-    }
-    if (!isFinite(minLng)) return null;
-    return { minLng: minLng, maxLng: maxLng, minLat: minLat, maxLat: maxLat };
-  }
-
-  function loadCachedImage(url) {
-    return new Promise(function (resolve) {
-      if (!url) {
-        resolve(null);
-        return;
-      }
-      var img = new Image();
-      img.onload = function () { resolve(img); };
-      img.onerror = function () { resolve(null); };
-      img.src = url;
-    });
   }
 
   function create(container, options) {
@@ -561,8 +414,6 @@
     var startCountry = null;
     var startGeoTimer = 0;
     var startGeoSettled = false;
-    var isMapExpanded = false;
-    var expandRequestCode = "";
     var resizeObserver = null;
     var globe = null;
     var freeRotate = null;
@@ -590,9 +441,7 @@
     var rhythmGrid = null;
     var rhythmNodeById = null;
     var rhythmTzList = [];
-    var cityLabelAt = 0;
     var cityLabelKey = "";
-    var cityLabelTimer = 0;
     var renderMonitorRaf = 0;
     var renderAwakeUntil = 0;
     var renderPointerActive = false;
@@ -604,8 +453,6 @@
     var presenceOtherPoints = null;
     var selectedCityId = "";
     var microRhythmVisible = false;
-    var textureImage = null;
-    var textureImagePromise = null;
     var sceneRevealed = false;
     var revealForced = false;
     var revealTimer = null;
@@ -619,23 +466,12 @@
     var polygonsApplied = false;
     var nodesApplied = false;
     var viewApplied = false;
-    var flatTimer = null;
-    var flatVisibleTimer = null;
-    var flatHit = null;
-    var flatZoom = FLAT_ZOOM_MIN;
-    var flatPanX = 0;
-    var flatPanY = 0;
-    var flatRaf = 0;
-    var flatPointers = {};
-    var flatGesture = null;
-    var flatLastTap = null;
 
     var state = {
       highlightedCountries: Array.isArray(opts.highlightedCountries) ? opts.highlightedCountries.slice() : [],
       countrySummaries: opts.countrySummaries || {},
       pins: Array.isArray(opts.pins) ? opts.pins.slice() : [],
       selectedCountryCode: opts.selectedCountryCode || null,
-      isMapExpanded: false,
       satelliteTextureUrl: opts.satelliteTextureUrl || DEFAULT_TEXTURE,
       countriesGeoJsonUrl: opts.countriesGeoJsonUrl || DEFAULT_GEOJSON,
       microstatesGeoJsonUrl: opts.microstatesGeoJsonUrl || DEFAULT_MICRO_GEOJSON,
@@ -643,8 +479,7 @@
       airportNodesUrl: opts.airportNodesUrl || DEFAULT_AIRPORT_NODES,
       onLayerMode: typeof opts.onLayerMode === "function" ? opts.onLayerMode : function () {},
       onSelectCountry: typeof opts.onSelectCountry === "function" ? opts.onSelectCountry : function () {},
-      onSelectPin: typeof opts.onSelectPin === "function" ? opts.onSelectPin : function () {},
-      onClose: typeof opts.onClose === "function" ? opts.onClose : function () {}
+      onSelectPin: typeof opts.onSelectPin === "function" ? opts.onSelectPin : function () {}
     };
 
     container.classList.add("ilc-globe-root");
@@ -679,6 +514,32 @@
       return null;
     }
 
+    function majorCityCount(code) {
+      var want = normalizeCode(code);
+      if (!want) return 0;
+      var count = 0;
+      for (var i = 0; i < internetNodes.length; i++) {
+        if (normalizeCode(internetNodes[i].isoA2) === want) count++;
+      }
+      if (!count && isMicroCode(want)) count = 1;
+      return count;
+    }
+
+    function majorAirportCount(code) {
+      var want = normalizeCode(code);
+      if (!want) return 0;
+      var count = 0;
+      for (var i = 0; i < airportNodes.length; i++) {
+        if (normalizeCode(airportNodes[i].isoA2) === want) count++;
+      }
+      return count;
+    }
+
+    function cardCountText(code) {
+      if (layerMode === "airports") return "주요 공항 " + majorAirportCount(code) + "개";
+      return "주요 도시 " + majorCityCount(code) + "개";
+    }
+
     function currentCountry() {
       var code = normalizeCode(state.selectedCountryCode);
       if (!code) return null;
@@ -707,12 +568,7 @@
       }
       ui.nameKo.textContent = country.nameKo || country.isoA2;
       ui.nameEn.textContent = country.nameEn || "";
-      if (ui.mapLabel) ui.mapLabel.textContent = isMapExpanded ? "지구본 보기" : "지형 펼치기";
-      if (ui.mapToggle) {
-        ui.mapToggle.setAttribute("aria-label", isMapExpanded ? "지구본 보기" : "지형 펼치기");
-        ui.mapToggle.innerHTML = (isMapExpanded ? ICONS.globe : ICONS.expand) + '<span data-ilc-map-label="1">' + (isMapExpanded ? "지구본 보기" : "지형 펼치기") + "</span>";
-        ui.mapLabel = ui.mapToggle.querySelector("[data-ilc-map-label]");
-      }
+      if (ui.cityCount) ui.cityCount.textContent = cardCountText(country.isoA2);
       ui.card.classList.add("is-open");
     }
 
@@ -1010,7 +866,7 @@
     }
 
     function applyDetailBorderVisibility() {
-      if (detailBorderLines) detailBorderLines.visible = !!detailBordersVisible && !isMapExpanded;
+      if (detailBorderLines) detailBorderLines.visible = !!detailBordersVisible;
       if (!globe || typeof globe.scene !== "function") return;
       globe.scene().traverse(function (obj) {
         if (!obj || !(obj.isLineSegments || obj.type === "LineSegments")) return;
@@ -1027,7 +883,7 @@
     }
 
     function syncDetailBorders(pov) {
-      if (!globe || destroyed || isMapExpanded) {
+      if (!globe || destroyed) {
         if (detailBordersVisible) {
           detailBordersVisible = false;
           applyDetailBorderVisibility();
@@ -2072,13 +1928,42 @@
       return list;
     }
 
+    function hideCityLabel() {
+      if (!ui.city) return;
+      if (!cityLabelKey && ui.city.hidden) return;
+      cityLabelKey = "";
+      ui.city.hidden = true;
+      ui.city.textContent = "";
+    }
+
+    function placeCityLabel(node) {
+      if (!ui.city || !node || !globe || typeof globe.getScreenCoords !== "function") return false;
+      var altitude = node.micro ? MICRO_ALTITUDE : INTERNET_ALTITUDE;
+      if (!rhythmPointFacesCamera(node.lat, node.lng, altitude)) return false;
+      var screen = globe.getScreenCoords(node.lat, node.lng, altitude);
+      if (!screen) return false;
+      var canvas = globe.renderer && globe.renderer() && globe.renderer().domElement;
+      var rect = canvas && canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+      var width = rect ? rect.width : 0;
+      var height = rect ? rect.height : 0;
+      if (!width || !height) return false;
+      if (screen.x < 0 || screen.y < 0 || screen.x > width || screen.y > height) return false;
+      ui.city.hidden = false;
+      var labelWidth = ui.city.offsetWidth || 0;
+      var half = labelWidth / 2;
+      var pad = 8;
+      var x = screen.x;
+      if (x < half + pad) x = half + pad;
+      if (x > width - half - pad) x = width - half - pad;
+      ui.city.style.left = Math.round(x) + "px";
+      ui.city.style.top = Math.round(screen.y) + "px";
+      return true;
+    }
+
     function showCityLabel(node) {
       if (!ui.city) return;
       if (!node) {
-        if (!cityLabelKey && ui.city.hidden) return;
-        cityLabelKey = "";
-        ui.city.hidden = true;
-        ui.city.textContent = "";
+        hideCityLabel();
         return;
       }
       var clock = localClock(node.tz, new Date());
@@ -2091,27 +1976,15 @@
       } else {
         text = node.nameKo + ", " + node.countryKo + " · 현지 " + clock.hhmm;
       }
-      var key = node.id + "|" + clock.hhmm;
-      if (key === cityLabelKey && !ui.city.hidden && ui.city.textContent === text) return;
-      cityLabelKey = key;
-      ui.city.hidden = false;
+      cityLabelKey = node.id + "|" + clock.hhmm;
       ui.city.textContent = text;
+      if (!placeCityLabel(node)) hideCityLabel();
     }
 
-    function scheduleCityLabel() {
-      var now = Date.now();
-      if (now - cityLabelAt < 150) {
-        if (!cityLabelTimer) {
-          cityLabelTimer = global.setTimeout(function () {
-            cityLabelTimer = 0;
-            cityLabelAt = Date.now();
-            refreshCityLabel();
-          }, 150);
-        }
-        return;
-      }
-      cityLabelAt = now;
-      refreshCityLabel();
+    function dismissCityLabel() {
+      if (!selectedCityId && (!ui.city || ui.city.hidden)) return;
+      selectedCityId = "";
+      hideCityLabel();
     }
 
     function updateModeButtons() {
@@ -2139,6 +2012,7 @@
       syncRhythmVisibility();
       renderPresenceDots();
       refreshCityLabel();
+      renderCard();
       state.onLayerMode(layerMode);
       wakeRenderer(1400);
     }
@@ -2152,7 +2026,7 @@
     }
 
     function refreshCityLabel() {
-      if (!globe || isMapExpanded) {
+      if (!globe) {
         showCityLabel(null);
         return;
       }
@@ -2391,10 +2265,6 @@
     function clearRhythmLayer() {
       stopRhythmClock();
       stopRenderMonitor();
-      if (cityLabelTimer) {
-        global.clearTimeout(cityLabelTimer);
-        cityLabelTimer = 0;
-      }
       document.removeEventListener("visibilitychange", onRhythmVisibility);
       var i;
       if (globe && typeof globe.scene === "function") {
@@ -2510,9 +2380,7 @@
       clampCameraDistance();
       syncDetailBorders();
       applyPixelRatio();
-      if (ui.flat.classList.contains("is-open") && state.selectedCountryCode) {
-        drawFlatCountry(state.selectedCountryCode);
-      }
+      refreshCityLabel();
     }
 
     function globeSurfaceMesh() {
@@ -2573,10 +2441,6 @@
         startGeoTimer = 0;
       }
       stopRenderMonitor();
-      if (cityLabelTimer) {
-        global.clearTimeout(cityLabelTimer);
-        cityLabelTimer = 0;
-      }
     }
 
     function showScene() {
@@ -2825,92 +2689,6 @@
       return Math.abs(area) / 2;
     }
 
-    function polygonCentroid(polygon) {
-      var ring = (polygon && polygon[0]) || [];
-      if (!ring.length) return { lng: 0, lat: 0 };
-      var lng = 0;
-      var lat = 0;
-      for (var i = 0; i < ring.length; i++) {
-        lng += ring[i][0];
-        lat += ring[i][1];
-      }
-      return { lng: lng / ring.length, lat: lat / ring.length };
-    }
-
-    function keepPrimaryPolygons(polygons) {
-      if (!polygons.length) return polygons;
-      var best = 0;
-      var bestArea = -1;
-      for (var i = 0; i < polygons.length; i++) {
-        var area = ringArea(polygons[i][0] || []);
-        if (area > bestArea) {
-          bestArea = area;
-          best = i;
-        }
-      }
-      var primary = polygons[best];
-      var primaryBox = polygonsBBox([primary]);
-      var primaryCenter = polygonCentroid(primary);
-      var span = primaryBox ? Math.max(primaryBox.maxLng - primaryBox.minLng, primaryBox.maxLat - primaryBox.minLat) : 8;
-      var keepDist = Math.max(22, span * 3.2);
-      var kept = [];
-      for (var p = 0; p < polygons.length; p++) {
-        var center = polygonCentroid(polygons[p]);
-        var dx = center.lng - primaryCenter.lng;
-        var dy = center.lat - primaryCenter.lat;
-        if ((dx * dx + dy * dy) <= (keepDist * keepDist)) kept.push(polygons[p]);
-      }
-      return kept.length ? kept : polygons;
-    }
-
-    function polygonsForCode(code, refLng) {
-      var matched = featuresForCode(code);
-      var polygons = [];
-      for (var i = 0; i < matched.length; i++) {
-        polygons = polygons.concat(geometryPolygons(matched[i].geometry));
-      }
-      return keepPrimaryPolygons(unwrapPolygons(polygons, refLng));
-    }
-
-    function pinsForCode(code) {
-      var want = normalizeCode(code);
-      var list = [];
-      var source = allPins();
-      for (var i = 0; i < source.length; i++) {
-        if (normalizeCode(source[i].countryCode) === want) list.push(source[i]);
-      }
-      return list;
-    }
-
-    function ensureTextureImage() {
-      if (textureImage && textureImage.naturalWidth) return Promise.resolve(textureImage);
-      if (textureImagePromise) return textureImagePromise;
-      if (!state.satelliteTextureUrl) return Promise.resolve(null);
-      textureImagePromise = loadCachedImage(state.satelliteTextureUrl).then(function (img) {
-        textureImage = img;
-        return img;
-      });
-      return textureImagePromise;
-    }
-
-    function clearFlatTimers() {
-      if (flatTimer) {
-        clearTimeout(flatTimer);
-        flatTimer = null;
-      }
-      if (flatVisibleTimer) {
-        clearTimeout(flatVisibleTimer);
-        flatVisibleTimer = null;
-      }
-    }
-
-    function setGlobeControlsEnabled(enabled) {
-      if (!globe || !globe.controls) return;
-      var controls = globe.controls();
-      if (controls) controls.enabled = !!enabled;
-      if (!enabled && freeRotate) freeRotate.stop();
-    }
-
     function createFreeRotate(controls) {
       var camera = globe.camera();
       var Vec3 = camera.position.constructor;
@@ -3142,345 +2920,6 @@
       };
     }
 
-    function resetFlatView() {
-      flatZoom = FLAT_ZOOM_MIN;
-      flatPanX = 0;
-      flatPanY = 0;
-    }
-
-    function cancelFlatRedraw() {
-      if (flatRaf) {
-        global.cancelAnimationFrame(flatRaf);
-        flatRaf = 0;
-      }
-    }
-
-    function requestFlatRedraw() {
-      if (flatRaf || destroyed) return;
-      flatRaf = global.requestAnimationFrame(function () {
-        flatRaf = 0;
-        if (!destroyed && state.selectedCountryCode && ui.flat.classList.contains("is-open")) {
-          drawFlatCountry(state.selectedCountryCode);
-        }
-      });
-    }
-
-    function clampFlatView() {
-      if (flatZoom <= FLAT_ZOOM_MIN + 0.001) {
-        flatZoom = FLAT_ZOOM_MIN;
-        flatPanX = 0;
-        flatPanY = 0;
-        return;
-      }
-      if (!flatHit || !flatHit.bounds) return;
-      var margin = 24;
-      var cx = flatHit.cx;
-      var cy = flatHit.cy;
-      var viewW = flatHit.cssW;
-      var viewH = flatHit.cssH;
-      var b = flatHit.bounds;
-      var minPanX = margin - cx - (b.maxX - cx) * flatZoom;
-      var maxPanX = viewW - margin - cx - (b.minX - cx) * flatZoom;
-      var minPanY = margin - cy - (b.maxY - cy) * flatZoom;
-      var maxPanY = viewH - margin - cy - (b.minY - cy) * flatZoom;
-      if (flatPanX < minPanX) flatPanX = minPanX;
-      if (flatPanX > maxPanX) flatPanX = maxPanX;
-      if (flatPanY < minPanY) flatPanY = minPanY;
-      if (flatPanY > maxPanY) flatPanY = maxPanY;
-    }
-
-    function flatBasePoint(cssX, cssY) {
-      if (!flatHit) return { x: cssX, y: cssY };
-      return {
-        x: (cssX - flatPanX - flatHit.cx) / flatZoom + flatHit.cx,
-        y: (cssY - flatPanY - flatHit.cy) / flatZoom + flatHit.cy
-      };
-    }
-
-    function flatScreenPoint(baseX, baseY) {
-      if (!flatHit) return { x: baseX, y: baseY };
-      return {
-        x: (baseX - flatHit.cx) * flatZoom + flatHit.cx + flatPanX,
-        y: (baseY - flatHit.cy) * flatZoom + flatHit.cy + flatPanY
-      };
-    }
-
-    function setFlatZoomAt(nextZoom, cssX, cssY) {
-      var zoom = Math.max(FLAT_ZOOM_MIN, Math.min(FLAT_ZOOM_MAX, nextZoom));
-      if (!flatHit) {
-        flatZoom = zoom;
-        clampFlatView();
-        requestFlatRedraw();
-        return;
-      }
-      var base = flatBasePoint(cssX, cssY);
-      flatZoom = zoom;
-      flatPanX = cssX - ((base.x - flatHit.cx) * flatZoom + flatHit.cx);
-      flatPanY = cssY - ((base.y - flatHit.cy) * flatZoom + flatHit.cy);
-      clampFlatView();
-      requestFlatRedraw();
-    }
-
-    function closeFlatOverlay() {
-      clearFlatTimers();
-      cancelFlatRedraw();
-      flatHit = null;
-      flatPointers = {};
-      flatGesture = null;
-      flatLastTap = null;
-      resetFlatView();
-      isMapExpanded = false;
-      state.isMapExpanded = false;
-      container.classList.remove("is-flat-open");
-      ui.flat.classList.remove("is-open");
-      ui.flat.classList.remove("is-visible");
-      if (ui.zoomBar) ui.zoomBar.classList.remove("is-open");
-      if (ui.flatClose) ui.flatClose.classList.remove("is-open");
-      setGlobeControlsEnabled(true);
-      expandRequestCode = "";
-    }
-
-    function addPolygonPath(ctx, polygons, project) {
-      ctx.beginPath();
-      for (var p = 0; p < polygons.length; p++) {
-        var rings = polygons[p] || [];
-        for (var r = 0; r < rings.length; r++) {
-          var ring = rings[r] || [];
-          if (!ring.length) continue;
-          var start = project(ring[0][0], ring[0][1]);
-          ctx.moveTo(start.x, start.y);
-          for (var i = 1; i < ring.length; i++) {
-            var pt = project(ring[i][0], ring[i][1]);
-            ctx.lineTo(pt.x, pt.y);
-          }
-          ctx.closePath();
-        }
-      }
-    }
-
-    function buildPolygonPath2D(polygons, project) {
-      var path = typeof Path2D === "function" ? new Path2D() : null;
-      if (!path) return null;
-      for (var p = 0; p < polygons.length; p++) {
-        var rings = polygons[p] || [];
-        for (var r = 0; r < rings.length; r++) {
-          var ring = rings[r] || [];
-          if (!ring.length) continue;
-          var start = project(ring[0][0], ring[0][1]);
-          path.moveTo(start.x, start.y);
-          for (var i = 1; i < ring.length; i++) {
-            var pt = project(ring[i][0], ring[i][1]);
-            path.lineTo(pt.x, pt.y);
-          }
-          path.closePath();
-        }
-      }
-      return path;
-    }
-
-    function drawWrappedTexture(ctx, img, bbox, project, cssW, cssH) {
-      if (!img || !img.naturalWidth) return;
-      var imgW = img.naturalWidth;
-      var imgH = img.naturalHeight;
-      var srcY = ((90 - bbox.maxLat) / 180) * imgH;
-      var srcH = ((bbox.maxLat - bbox.minLat) / 180) * imgH;
-      if (srcH <= 0) return;
-      for (var k = -1; k <= 1; k++) {
-        var worldMin = -180 + 360 * k;
-        var worldMax = 180 + 360 * k;
-        var a = Math.max(bbox.minLng, worldMin);
-        var b = Math.min(bbox.maxLng, worldMax);
-        if (b - a <= 0.0001) continue;
-        var srcX = (((a - 360 * k) + 180) / 360) * imgW;
-        var srcW = ((b - a) / 360) * imgW;
-        var left = project(a, bbox.maxLat);
-        var right = project(b, bbox.minLat);
-        ctx.drawImage(img, srcX, srcY, srcW, srcH, left.x, left.y, right.x - left.x, right.y - left.y);
-      }
-    }
-
-    function drawFlatCountry(code) {
-      var canvas = ui.flatCanvas;
-      if (!canvas) return;
-      var country = countryFocus(code);
-      var refLng = country.lng;
-      var polygons = polygonsForCode(code, refLng);
-      var circular = !polygons.length;
-      var bbox;
-      if (circular) {
-        var radius = country.micro ? 0.85 : 1.4;
-        bbox = {
-          minLng: refLng - radius,
-          maxLng: refLng + radius,
-          minLat: country.lat - radius,
-          maxLat: country.lat + radius
-        };
-      } else {
-        bbox = polygonsBBox(polygons);
-        if (!bbox) return;
-        var microPad = isMicroCode(code);
-        var padLng = microPad ? Math.max(0.00015, (bbox.maxLng - bbox.minLng) * 0.22) : Math.max(0.35, (bbox.maxLng - bbox.minLng) * 0.08);
-        var padLat = microPad ? Math.max(0.00012, (bbox.maxLat - bbox.minLat) * 0.22) : Math.max(0.25, (bbox.maxLat - bbox.minLat) * 0.08);
-        bbox.minLng -= padLng;
-        bbox.maxLng += padLng;
-        bbox.minLat = Math.max(-85, bbox.minLat - padLat);
-        bbox.maxLat = Math.min(85, bbox.maxLat + padLat);
-      }
-
-      var midLat = (bbox.minLat + bbox.maxLat) / 2;
-      var cosLat = Math.max(0.18, Math.cos(midLat * Math.PI / 180));
-      var minSpan = isMicroCode(code) && !circular ? 0.0008 : 0.2;
-      var lngSpan = Math.max(minSpan, (bbox.maxLng - bbox.minLng) * cosLat);
-      var latSpan = Math.max(minSpan, bbox.maxLat - bbox.minLat);
-      var viewW = Math.max(1, container.clientWidth || global.innerWidth || 320);
-      var viewH = Math.max(1, container.clientHeight || global.innerHeight || 480);
-      var safeTop = 64;
-      var safeBottom = 208;
-      var maxW = Math.max(160, Math.min(viewW * 0.62, viewW * 0.65));
-      var maxH = Math.max(140, Math.min(viewH * 0.52, viewH - safeTop - safeBottom - 28));
-      var scale = Math.min(maxW / lngSpan, maxH / latSpan);
-      var fitW = Math.max(1, lngSpan * scale);
-      var fitH = Math.max(1, latSpan * scale);
-      var cx = viewW / 2;
-      var cy = safeTop + (viewH - safeTop - safeBottom) / 2;
-      var fitLeft = cx - fitW / 2;
-      var fitTop = cy - fitH / 2;
-      var dpr = pixelRatio();
-      canvas.style.width = "100%";
-      canvas.style.height = "100%";
-      canvas.width = Math.max(1, Math.round(viewW * dpr));
-      canvas.height = Math.max(1, Math.round(viewH * dpr));
-      if (!flatHit) flatHit = { cssW: viewW, cssH: viewH, cx: cx, cy: cy };
-      else {
-        flatHit.cssW = viewW;
-        flatHit.cssH = viewH;
-        flatHit.cx = cx;
-        flatHit.cy = cy;
-      }
-      clampFlatView();
-      var ctx = canvas.getContext("2d");
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, viewW, viewH);
-
-      function project(lng, lat) {
-        return {
-          x: fitLeft + ((unwrapLng(lng, refLng) - bbox.minLng) * cosLat / lngSpan) * fitW,
-          y: fitTop + ((bbox.maxLat - lat) / latSpan) * fitH
-        };
-      }
-
-      var pins = pinsForCode(code);
-      var pinHits = [];
-      for (var pi = 0; pi < pins.length; pi++) {
-        var basePin = project(pins[pi].lng, pins[pi].lat);
-        pinHits.push({ pin: pins[pi], x: basePin.x, y: basePin.y });
-      }
-
-      ctx.save();
-      ctx.translate(cx + flatPanX, cy + flatPanY);
-      ctx.scale(flatZoom, flatZoom);
-      ctx.translate(-cx, -cy);
-
-      var microSilhouette = isMicroCode(code) && !circular;
-      ctx.save();
-      if (circular) {
-        var center = project(refLng, country.lat);
-        var rx = (Math.min(bbox.maxLng - bbox.minLng, bbox.maxLat - bbox.minLat) * 0.42 * cosLat / lngSpan) * fitW;
-        var ry = (Math.min(bbox.maxLng - bbox.minLng, bbox.maxLat - bbox.minLat) * 0.42 / latSpan) * fitH;
-        var radiusPx = Math.min(rx, ry);
-        ctx.beginPath();
-        ctx.arc(center.x, center.y, radiusPx, 0, Math.PI * 2);
-        ctx.clip();
-        flatHit = {
-          type: "circle",
-          x: center.x,
-          y: center.y,
-          r: radiusPx,
-          cssW: viewW,
-          cssH: viewH,
-          cx: cx,
-          cy: cy,
-          bounds: { minX: center.x - radiusPx, maxX: center.x + radiusPx, minY: center.y - radiusPx, maxY: center.y + radiusPx },
-          pins: pinHits
-        };
-      } else {
-        addPolygonPath(ctx, polygons, project);
-        if (!microSilhouette) ctx.clip("evenodd");
-        var polyBox = polygonsBBox(polygons);
-        var tl = project(polyBox.minLng, polyBox.maxLat);
-        var br = project(polyBox.maxLng, polyBox.minLat);
-        flatHit = {
-          type: "path",
-          path: buildPolygonPath2D(polygons, project),
-          polygons: polygons,
-          project: project,
-          cssW: viewW,
-          cssH: viewH,
-          cx: cx,
-          cy: cy,
-          bounds: { minX: Math.min(tl.x, br.x), maxX: Math.max(tl.x, br.x), minY: Math.min(tl.y, br.y), maxY: Math.max(tl.y, br.y) },
-          pins: pinHits
-        };
-      }
-
-      if (microSilhouette) {
-        ctx.fillStyle = "rgba(16, 28, 34, 0.92)";
-        ctx.fill("evenodd");
-      } else if (textureImage && textureImage.naturalWidth) {
-        drawWrappedTexture(ctx, textureImage, bbox, project, viewW, viewH);
-      } else {
-        ctx.fillStyle = FALLBACK_GLOBE;
-        ctx.fillRect(fitLeft, fitTop, fitW, fitH);
-      }
-      ctx.restore();
-
-      ctx.save();
-      ctx.strokeStyle = "#22f57e";
-      ctx.lineWidth = (microSilhouette ? 1.35 : 1.6) / flatZoom;
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      if (circular) {
-        ctx.beginPath();
-        ctx.arc(flatHit.x, flatHit.y, flatHit.r, 0, Math.PI * 2);
-        ctx.stroke();
-      } else {
-        addPolygonPath(ctx, polygons, project);
-        ctx.stroke();
-      }
-      for (var i = 0; i < pinHits.length; i++) {
-        ctx.beginPath();
-        ctx.fillStyle = pinHits[i].pin.kind === "micro" ? "#34d399" : "#22c55e";
-        ctx.arc(pinHits[i].x, pinHits[i].y, 4.2 / flatZoom, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-      ctx.restore();
-      clampFlatView();
-    }
-
-    function openFlatOverlay(code) {
-      if (destroyed || !code) return;
-      expandRequestCode = normalizeCode(code);
-      isMapExpanded = true;
-      state.isMapExpanded = true;
-      setGlobeControlsEnabled(false);
-      container.classList.add("is-flat-open");
-      ui.flat.classList.add("is-open");
-      ui.flat.classList.remove("is-visible");
-      if (ui.zoomBar) ui.zoomBar.classList.add("is-open");
-      if (ui.flatClose) ui.flatClose.classList.add("is-open");
-      renderCard();
-      ensureTextureImage().then(function () {
-        if (destroyed || expandRequestCode !== normalizeCode(code)) return;
-        if (normalizeCode(state.selectedCountryCode) !== normalizeCode(code)) return;
-        resetFlatView();
-        drawFlatCountry(code);
-        flatVisibleTimer = setTimeout(function () {
-          ui.flat.classList.add("is-visible");
-        }, 20);
-      });
-    }
-
     function clearSingleTapTimer() {
       if (singleTapTimer) {
         clearTimeout(singleTapTimer);
@@ -3501,9 +2940,7 @@
       if (!next) return;
       clearSingleTapTimer();
       previewCountryCode = "";
-      if (isMapExpanded) closeFlatOverlay();
       state.selectedCountryCode = next;
-      state.isMapExpanded = false;
       renderCard();
       refreshPolygons();
       var country = countryFocus(next);
@@ -3523,29 +2960,9 @@
       if (!silent) state.onSelectCountry(next);
     }
 
-    function expandCountryMap(code, silent) {
-      var next = normalizeCode(code);
-      if (!next) return;
-      var changed = normalizeCode(state.selectedCountryCode) !== next;
-      clearPendingGlobeTap();
-      state.selectedCountryCode = next;
-      renderCard();
-      refreshPolygons();
-      openFlatOverlay(next);
-      if (!silent && changed) state.onSelectCountry(next);
-    }
-
-    function collapseCountryMap() {
-      if (!isMapExpanded && !ui.flat.classList.contains("is-open")) return;
-      closeFlatOverlay();
-      renderCard();
-      refreshPolygons();
-    }
-
     function clearCountrySelection(silent) {
       clearPendingGlobeTap();
       state.selectedCountryCode = null;
-      closeFlatOverlay();
       renderCard();
       refreshPolygons();
       if (!silent) state.onSelectCountry(null);
@@ -3553,7 +2970,7 @@
 
     function handleGlobeCountryTap(code, x, y) {
       var next = normalizeCode(code);
-      if (!next || isMapExpanded) return;
+      if (!next) return;
       previewCountryCode = next;
       refreshPolygons();
       clearSingleTapTimer();
@@ -3561,6 +2978,16 @@
         singleTapTimer = null;
         previewCountryCode = "";
         if (tapSelectedRhythmNode && POINT_TAP_CAMERA === "keep-everything") {
+          if (layerMode === "airports" && selectedCityId) {
+            if (!rhythmNodeById) prepareRhythmData();
+            var airport = rhythmNodeById[selectedCityId];
+            var airportCountry = airport && normalizeCode(airport.isoA2);
+            if (airportCountry) {
+              state.selectedCountryCode = airportCountry;
+              renderCard();
+              state.onSelectCountry(airportCountry);
+            }
+          }
           refreshPolygons();
           refreshCityLabel();
           wakeRenderer(1400);
@@ -3575,219 +3002,9 @@
     }
 
     function handleGlobeOceanTap() {
-      if (isMapExpanded) return;
       var hadSelection = !!state.selectedCountryCode;
       clearPendingGlobeTap();
       if (hadSelection) clearCountrySelection(false);
-    }
-
-    function pointInFlatCountry(cssX, cssY) {
-      if (!flatHit) return false;
-      if (flatHit.type === "circle") {
-        var dx = cssX - flatHit.x;
-        var dy = cssY - flatHit.y;
-        return (dx * dx + dy * dy) <= (flatHit.r * flatHit.r);
-      }
-      var ctx = ui.flatCanvas.getContext("2d");
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      var inside = false;
-      if (flatHit.path) inside = ctx.isPointInPath(flatHit.path, cssX, cssY, "evenodd");
-      else {
-        addPolygonPath(ctx, flatHit.polygons, flatHit.project);
-        inside = ctx.isPointInPath(cssX, cssY, "evenodd");
-      }
-      ctx.restore();
-      return inside;
-    }
-
-    function canvasPointFromEvent(event) {
-      var rect = ui.flatCanvas.getBoundingClientRect();
-      return {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top,
-        inside: event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom
-      };
-    }
-
-    function hitFlatPin(cssX, cssY) {
-      if (!flatHit || !flatHit.pins) return null;
-      var base = flatBasePoint(cssX, cssY);
-      var limit = FLAT_PIN_HIT_PX / flatZoom;
-      for (var i = 0; i < flatHit.pins.length; i++) {
-        var dx = base.x - flatHit.pins[i].x;
-        var dy = base.y - flatHit.pins[i].y;
-        if ((dx * dx + dy * dy) <= (limit * limit)) return flatHit.pins[i].pin;
-      }
-      return null;
-    }
-
-    var flatDoubleLock = 0;
-
-    function toggleFlatDoubleZoom(cssX, cssY) {
-      var now = Date.now();
-      if (now - flatDoubleLock < 320) return;
-      flatDoubleLock = now;
-      if (flatZoom > FLAT_ZOOM_MIN + 0.01) {
-        resetFlatView();
-        requestFlatRedraw();
-      } else {
-        setFlatZoomAt(2, cssX, cssY);
-      }
-    }
-
-    function handleFlatTap(cssX, cssY, insideCanvas) {
-      var now = Date.now();
-      if (
-        flatLastTap &&
-        now - flatLastTap.t <= FLAT_DOUBLE_MS &&
-        Math.abs(cssX - flatLastTap.x) < 24 &&
-        Math.abs(cssY - flatLastTap.y) < 24
-      ) {
-        flatLastTap = null;
-        toggleFlatDoubleZoom(cssX, cssY);
-        return;
-      }
-      flatLastTap = { t: now, x: cssX, y: cssY };
-      var pin = insideCanvas ? hitFlatPin(cssX, cssY) : null;
-      if (pin) {
-        state.onSelectPin(pin);
-        return;
-      }
-      var base = flatBasePoint(cssX, cssY);
-      if (!insideCanvas || !pointInFlatCountry(base.x, base.y)) {
-        collapseCountryMap();
-      }
-    }
-
-    function pointerCount() {
-      var n = 0;
-      for (var key in flatPointers) {
-        if (Object.prototype.hasOwnProperty.call(flatPointers, key)) n++;
-      }
-      return n;
-    }
-
-    function pointerList() {
-      var list = [];
-      for (var key in flatPointers) {
-        if (Object.prototype.hasOwnProperty.call(flatPointers, key)) list.push(flatPointers[key]);
-      }
-      return list;
-    }
-
-    function onFlatPointerDown(event) {
-      if (!ui.flat.classList.contains("is-open")) return;
-      event.preventDefault();
-      ui.flat.setPointerCapture && ui.flat.setPointerCapture(event.pointerId);
-      flatPointers[event.pointerId] = { x: event.clientX, y: event.clientY };
-      var pts = pointerList();
-      if (pts.length === 1) {
-        flatGesture = {
-          mode: "pan",
-          x: event.clientX,
-          y: event.clientY,
-          panX: flatPanX,
-          panY: flatPanY,
-          dragged: false,
-          t: Date.now()
-        };
-      } else if (pts.length >= 2) {
-        var dx = pts[0].x - pts[1].x;
-        var dy = pts[0].y - pts[1].y;
-        flatGesture = {
-          mode: "pinch",
-          dist: Math.max(1, Math.sqrt(dx * dx + dy * dy)),
-          zoom: flatZoom,
-          cx: (pts[0].x + pts[1].x) / 2,
-          cy: (pts[0].y + pts[1].y) / 2,
-          dragged: true
-        };
-      }
-    }
-
-    function onFlatPointerMove(event) {
-      if (!flatPointers[event.pointerId] || !flatGesture) return;
-      event.preventDefault();
-      flatPointers[event.pointerId] = { x: event.clientX, y: event.clientY };
-      var pts = pointerList();
-      if (flatGesture.mode === "pinch" && pts.length >= 2) {
-        var dx = pts[0].x - pts[1].x;
-        var dy = pts[0].y - pts[1].y;
-        var dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-        var rect = ui.flatCanvas.getBoundingClientRect();
-        var cx = (pts[0].x + pts[1].x) / 2 - rect.left;
-        var cy = (pts[0].y + pts[1].y) / 2 - rect.top;
-        setFlatZoomAt(flatGesture.zoom * (dist / flatGesture.dist), cx, cy);
-        return;
-      }
-      if (flatGesture.mode === "pan" && pts.length === 1) {
-        var mx = event.clientX - flatGesture.x;
-        var my = event.clientY - flatGesture.y;
-        if ((mx * mx + my * my) > (FLAT_DRAG_PX * FLAT_DRAG_PX)) flatGesture.dragged = true;
-        if (flatGesture.dragged && flatZoom > FLAT_ZOOM_MIN + 0.01) {
-          flatPanX = flatGesture.panX + mx;
-          flatPanY = flatGesture.panY + my;
-          clampFlatView();
-          requestFlatRedraw();
-        }
-      }
-    }
-
-    function onFlatPointerUp(event) {
-      if (!flatPointers[event.pointerId]) return;
-      event.preventDefault();
-      var wasDrag = flatGesture && flatGesture.dragged;
-      var start = flatGesture;
-      delete flatPointers[event.pointerId];
-      if (pointerCount() === 0) {
-        if (!wasDrag && start && start.mode === "pan") {
-          var pt = canvasPointFromEvent(event);
-          handleFlatTap(pt.x, pt.y, pt.inside);
-        }
-        flatGesture = null;
-      } else if (pointerCount() === 1) {
-        var remain = pointerList()[0];
-        flatGesture = {
-          mode: "pan",
-          x: remain.x,
-          y: remain.y,
-          panX: flatPanX,
-          panY: flatPanY,
-          dragged: true,
-          t: Date.now()
-        };
-      }
-    }
-
-    function onFlatWheel(event) {
-      if (!ui.flat.classList.contains("is-open")) return;
-      event.preventDefault();
-      var pt = canvasPointFromEvent(event);
-      var factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
-      setFlatZoomAt(flatZoom * factor, pt.inside ? pt.x : (flatHit ? flatHit.cssW / 2 : 0), pt.inside ? pt.y : (flatHit ? flatHit.cssH / 2 : 0));
-    }
-
-    function onFlatDoubleClick(event) {
-      if (!ui.flat.classList.contains("is-open")) return;
-      event.preventDefault();
-      var pt = canvasPointFromEvent(event);
-      toggleFlatDoubleZoom(pt.inside ? pt.x : (flatHit ? flatHit.cssW / 2 : 0), pt.inside ? pt.y : (flatHit ? flatHit.cssH / 2 : 0));
-    }
-
-    function onZoomIn() {
-      if (!flatHit) return;
-      setFlatZoomAt(flatZoom * 1.35, flatHit.cx, flatHit.cy);
-    }
-
-    function onZoomOut() {
-      if (!flatHit) return;
-      setFlatZoomAt(flatZoom / 1.35, flatHit.cx, flatHit.cy);
-    }
-
-    function onZoomReset() {
-      resetFlatView();
-      requestFlatRedraw();
     }
 
     function selectCountry(code, silent) {
@@ -3807,74 +3024,6 @@
       confirmCountryLocate(country.isoA2, false, true);
     }
 
-    function hideResults() {
-      ui.results.classList.remove("is-open");
-      ui.results.innerHTML = "";
-    }
-
-    function renderResults(items) {
-      if (!items.length) {
-        hideResults();
-        return;
-      }
-      var html = "";
-      for (var i = 0; i < items.length; i++) {
-        html +=
-          '<button type="button" class="ilc-globe-search-item" data-ilc-code="' + escapeHtml(items[i].isoA2) + '">' +
-            "<strong>" + escapeHtml(items[i].nameKo) + "</strong>" +
-            "<span>" + escapeHtml(items[i].nameEn) + " · " + escapeHtml(items[i].isoA2) + "</span>" +
-          "</button>";
-      }
-      ui.results.innerHTML = html;
-      ui.results.classList.add("is-open");
-    }
-
-    function onSearchInput() {
-      renderResults(searchCatalog(ui.searchInput.value, countryIndex));
-    }
-
-    function onSearchKey(event) {
-      if (event.key === "Enter") {
-        var first = searchCatalog(ui.searchInput.value, countryIndex)[0];
-        if (first) {
-          ui.searchInput.value = first.nameKo;
-          hideResults();
-          focusCountry(first.isoA2);
-        }
-      } else if (event.key === "Escape") {
-        hideResults();
-      }
-    }
-
-    function onResultsClick(event) {
-      var btn = event.target.closest ? event.target.closest("[data-ilc-code]") : null;
-      if (!btn) return;
-      var code = btn.getAttribute("data-ilc-code");
-      var country = lookupCountry(code);
-      if (!country) return;
-      ui.searchInput.value = country.nameKo;
-      hideResults();
-      focusCountry(code);
-    }
-
-    function onCloseClick() {
-      state.onClose();
-    }
-
-    function onCardClose() {
-      clearCountrySelection(false);
-    }
-
-    function onMapToggle() {
-      if (!state.selectedCountryCode) return;
-      if (isMapExpanded) collapseCountryMap();
-      else expandCountryMap(state.selectedCountryCode, true);
-    }
-
-    function onFlatClose() {
-      collapseCountryMap();
-    }
-
     function pointerPos(event) {
       var point = event.changedTouches ? event.changedTouches[0] : event;
       return { x: point.clientX, y: point.clientY, t: Date.now() };
@@ -3885,7 +3034,7 @@
     }
 
     function onPointerDown(event) {
-      if (event.target && event.target.closest && (event.target.closest(".ilc-globe-ui") || event.target.closest(".ilc-globe-flat"))) {
+      if (event.target && event.target.closest && event.target.closest(".ilc-globe-ui")) {
         markUserInteracted();
         pointerStart = null;
         lastTap = false;
@@ -3908,8 +3057,8 @@
       if ((dx * dx + dy * dy) >= (GLOBE_TAP_DRAG_PX * GLOBE_TAP_DRAG_PX)) {
         pointerStart.dragged = true;
         clearPendingGlobeTap();
+        dismissCityLabel();
         wakeRenderer(1400);
-        scheduleCityLabel();
       }
     }
 
@@ -3927,6 +3076,7 @@
       lastGlobePointer = { x: now.x, y: now.y };
       if (moved) clearPendingGlobeTap();
       if (lastTap) selectCityNearTap();
+      else if (moved) dismissCityLabel();
       else refreshCityLabel();
       pointerStart = null;
       renderPointerActive = false;
@@ -3936,26 +3086,10 @@
     function onGlobeWheel() {
       markUserInteracted();
       wakeRenderer(1400);
-      scheduleCityLabel();
+      dismissCityLabel();
     }
 
     function bindUi() {
-      ui.closeBtn.addEventListener("click", onCloseClick);
-      ui.cardClose.addEventListener("click", onCardClose);
-      if (ui.mapToggle) ui.mapToggle.addEventListener("click", onMapToggle);
-      if (ui.flatClose) ui.flatClose.addEventListener("click", onFlatClose);
-      ui.searchInput.addEventListener("input", onSearchInput);
-      ui.searchInput.addEventListener("keydown", onSearchKey);
-      ui.results.addEventListener("click", onResultsClick);
-      ui.flat.addEventListener("pointerdown", onFlatPointerDown);
-      ui.flat.addEventListener("pointermove", onFlatPointerMove);
-      ui.flat.addEventListener("pointerup", onFlatPointerUp);
-      ui.flat.addEventListener("pointercancel", onFlatPointerUp);
-      ui.flat.addEventListener("wheel", onFlatWheel, { passive: false });
-      ui.flat.addEventListener("dblclick", onFlatDoubleClick);
-      ui.zoomIn.addEventListener("click", onZoomIn);
-      ui.zoomOut.addEventListener("click", onZoomOut);
-      ui.zoomReset.addEventListener("click", onZoomReset);
       if (ui.modeCities) ui.modeCities.addEventListener("click", onModeCities);
       if (ui.modeAirports) ui.modeAirports.addEventListener("click", onModeAirports);
       if (ui.recoverBtn) ui.recoverBtn.addEventListener("click", onRecoverClick);
@@ -3967,22 +3101,6 @@
     }
 
     function unbindUi() {
-      ui.closeBtn.removeEventListener("click", onCloseClick);
-      ui.cardClose.removeEventListener("click", onCardClose);
-      if (ui.mapToggle) ui.mapToggle.removeEventListener("click", onMapToggle);
-      if (ui.flatClose) ui.flatClose.removeEventListener("click", onFlatClose);
-      ui.searchInput.removeEventListener("input", onSearchInput);
-      ui.searchInput.removeEventListener("keydown", onSearchKey);
-      ui.results.removeEventListener("click", onResultsClick);
-      ui.flat.removeEventListener("pointerdown", onFlatPointerDown);
-      ui.flat.removeEventListener("pointermove", onFlatPointerMove);
-      ui.flat.removeEventListener("pointerup", onFlatPointerUp);
-      ui.flat.removeEventListener("pointercancel", onFlatPointerUp);
-      ui.flat.removeEventListener("wheel", onFlatWheel);
-      ui.flat.removeEventListener("dblclick", onFlatDoubleClick);
-      ui.zoomIn.removeEventListener("click", onZoomIn);
-      ui.zoomOut.removeEventListener("click", onZoomOut);
-      ui.zoomReset.removeEventListener("click", onZoomReset);
       if (ui.modeCities) ui.modeCities.removeEventListener("click", onModeCities);
       if (ui.modeAirports) ui.modeAirports.removeEventListener("click", onModeAirports);
       if (ui.recoverBtn) ui.recoverBtn.removeEventListener("click", onRecoverClick);
@@ -4062,7 +3180,7 @@
         syncPresenceScale(pov);
         syncDetailBorders(pov);
         wakeRenderer(1400);
-        scheduleCityLabel();
+        dismissCityLabel();
       });
       applyPixelRatio();
       bindContextCanvas();
@@ -4091,7 +3209,6 @@
         applyRhythmColors(new Date());
       }, 400);
       renderCard();
-      if (textureOk) ensureTextureImage();
       if (state.selectedCountryCode) confirmCountryLocate(state.selectedCountryCode, true);
       tryReveal();
     }
@@ -4190,9 +3307,6 @@
         } else {
           renderCard();
           refreshPolygons();
-          if (ui.flat.classList.contains("is-open") && state.selectedCountryCode) {
-            drawFlatCountry(state.selectedCountryCode);
-          }
         }
         refreshPoints();
       },
@@ -4225,10 +3339,6 @@
         internetNodes = [];
         airportNodes = [];
         clearPendingGlobeTap();
-        closeFlatOverlay();
-        cancelFlatRedraw();
-        textureImage = null;
-        textureImagePromise = null;
         unbindUi();
         if (resizeObserver) {
           resizeObserver.disconnect();

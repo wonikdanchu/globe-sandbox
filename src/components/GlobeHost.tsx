@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePresence, type PresenceDot } from "@/hooks/usePresence";
 
 type GlobeHandle = {
@@ -16,7 +16,6 @@ type GlobeNebulaApi = {
       countriesGeoJsonUrl: string;
       onSelectCountry: (code: string) => void;
       onSelectPin: (pin: unknown) => void;
-      onClose: () => void;
       onLayerMode?: (mode: "cities" | "airports") => void;
     }
   ) => GlobeHandle;
@@ -60,8 +59,7 @@ export default function GlobeHost() {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const globeRef = useRef<GlobeHandle | null>(null);
   const dotsRef = useRef<PresenceDot[]>([]);
-  const { dots, totalCount } = usePresence();
-  const [layerMode, setLayerMode] = useState<"cities" | "airports">("cities");
+  const { dots } = usePresence();
 
   dotsRef.current = dots;
 
@@ -85,12 +83,6 @@ export default function GlobeHost() {
         },
         onSelectPin: (pin) => {
           console.log("onSelectPin", pin);
-        },
-        onClose: () => {
-          console.log("onClose");
-        },
-        onLayerMode: (mode) => {
-          setLayerMode(mode === "airports" ? "airports" : "cities");
         }
       });
       globeRef.current = instance;
@@ -115,16 +107,40 @@ export default function GlobeHost() {
     globeRef.current?.setPresenceDots?.(dots);
   }, [dots]);
 
-  return (
-    <>
-      <div id="ilc-globe-host" ref={hostRef} />
-      <div className="ilc-presence-badge" aria-live="polite">
-        <span className="ilc-presence-badge-dot" />
-        <span>내 위치</span>
-        <span>현재 접속 {totalCount}</span>
-        <span className="ilc-rhythm-badge-dot" />
-        <span>{layerMode === "airports" ? "주요 공항 · 현지 시각" : "주요 도시 · 현지 시각"}</span>
-      </div>
-    </>
-  );
+  useLayoutEffect(() => {
+    const syncModePosition = () => {
+      const card = document.querySelector(".ilc-globe-card");
+      const cardOpen = !!(card && card.classList.contains("is-open"));
+      const cardHeight = cardOpen ? card.getBoundingClientRect().height : 0;
+      const modeBottom = cardOpen ? 12 + cardHeight + 10 : 12;
+      document.documentElement.style.setProperty("--ilc-mode-bottom", `${modeBottom}px`);
+    };
+
+    syncModePosition();
+
+    let cardObserver: ResizeObserver | null = null;
+    let cardClassObserver: MutationObserver | null = null;
+    const attachCard = () => {
+      const card = document.querySelector(".ilc-globe-card");
+      if (!card || cardObserver) return;
+      cardObserver = new ResizeObserver(syncModePosition);
+      cardObserver.observe(card);
+      cardClassObserver = new MutationObserver(syncModePosition);
+      cardClassObserver.observe(card, { attributes: true, attributeFilter: ["class"] });
+      syncModePosition();
+    };
+
+    attachCard();
+    const hostObserver = new MutationObserver(attachCard);
+    if (hostRef.current) hostObserver.observe(hostRef.current, { childList: true, subtree: true });
+
+    return () => {
+      cardObserver?.disconnect();
+      cardClassObserver?.disconnect();
+      hostObserver.disconnect();
+      document.documentElement.style.removeProperty("--ilc-mode-bottom");
+    };
+  }, []);
+
+  return <div id="ilc-globe-host" ref={hostRef} />;
 }
