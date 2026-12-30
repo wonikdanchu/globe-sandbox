@@ -5,7 +5,6 @@
   var DEFAULT_GEOJSON = "./data/countries-110m.geojson";
   var DEFAULT_MICRO_GEOJSON = "./data/microstates-outline.geojson";
   var DEFAULT_INTERNET_NODES = "./data/global-internet-nodes.json";
-  var DEFAULT_INFRA_NODES = "./data/internet-infra-nodes.json";
   var DEFAULT_AIRPORT_NODES = "./data/airports-nodes.json";
   var INTERNET_ALTITUDE = 0.004;
   var MICRO_ALTITUDE = 0.0045;
@@ -51,8 +50,16 @@
   var FLAT_DOUBLE_MS = 280;
   var GLOBE_TAP_DRAG_PX = 6;
   var GLOBE_SINGLE_TAP_MS = 300;
-  var GLOBE_DOUBLE_TAP_MS = 320;
-  var GLOBE_DOUBLE_TAP_PX = 28;
+  var RHYTHM_TAP_PAD_PX = 8;
+  var MIN_CAMERA_DISTANCE_RATIO = 1.58;
+  var MAX_CAMERA_DISTANCE_RATIO = 100;
+  var DETAIL_BORDER_LOAD_RATIO = 2.28;
+  var DETAIL_BORDER_HIDE_RATIO = 2.42;
+  var DETAIL_BORDER_ALTITUDE = 0.0026;
+  var DETAIL_BORDER_COLOR = "#3a5c66";
+  var DETAIL_BORDER_OPACITY = 0.11;
+  var DETAIL_BORDER_URL = "/data/countries-50m.json";
+  var DETAIL_BORDER_STEP_DEG = 1.15;
 
   function catalogList() {
     return global.ILC_COUNTRY_CATALOG || [];
@@ -240,7 +247,7 @@
 
   function pixelRatio() {
     var mobile = isCoarsePointer() || (global.innerWidth && global.innerWidth < 820);
-    var cap = mobile ? 1.75 : 2;
+    var cap = mobile ? 1.75 : 1.5;
     return Math.min(global.devicePixelRatio || 1, cap);
   }
 
@@ -368,7 +375,6 @@
         '<div class="ilc-globe-city" data-ilc-city="1" hidden></div>' +
         '<div class="ilc-globe-mode" data-ilc-mode="1" role="group" aria-label="지도 데이터">' +
           '<button type="button" class="ilc-globe-mode-btn is-active" data-ilc-mode-cities="1" aria-pressed="true">도시</button>' +
-          '<button type="button" class="ilc-globe-mode-btn" data-ilc-mode-infra="1" aria-pressed="false">거점</button>' +
           '<button type="button" class="ilc-globe-mode-btn" data-ilc-mode-airports="1" aria-pressed="false">공항</button>' +
         "</div>" +
         '<div class="ilc-globe-recover" data-ilc-recover="1" hidden>' +
@@ -403,7 +409,6 @@
       flatClose: root.querySelector("[data-ilc-flat-close]"),
       city: root.querySelector("[data-ilc-city]"),
       modeCities: root.querySelector("[data-ilc-mode-cities]"),
-      modeInfra: root.querySelector("[data-ilc-mode-infra]"),
       modeAirports: root.querySelector("[data-ilc-mode-airports]"),
       recover: root.querySelector("[data-ilc-recover]"),
       recoverBtn: root.querySelector("[data-ilc-recover-btn]"),
@@ -536,12 +541,16 @@
     var basePolygonFeatures = [];
     var zoomedPolygonFeatures = [];
     var microOutlinesVisible = false;
+    var detailBorderState = "idle";
+    var detailBorderAbort = null;
+    var detailBorderTopology = null;
+    var detailBorderLines = null;
+    var detailBorderMaterial = null;
+    var detailBordersVisible = false;
     var polygonCodes = {};
-    var hoveredCode = "";
     var lastTap = false;
     var pointerStart = null;
     var lastGlobePointer = null;
-    var lastGlobeTap = null;
     var singleTapTimer = null;
     var previewCountryCode = "";
     var pinTapHandled = false;
@@ -559,13 +568,10 @@
     var freeRotate = null;
     var presenceDots = [];
     var internetNodes = [];
-    var infraNodes = [];
     var airportNodes = [];
     var internetMeshes = [];
-    var infraMeshes = [];
     var airportMeshes = [];
     var layerMode = "cities";
-    var infraClusterSets = null;
     var airportClusterSets = null;
     var microRhythmMeshes = [];
     var microRhythmNodesCache = [];
@@ -634,7 +640,6 @@
       countriesGeoJsonUrl: opts.countriesGeoJsonUrl || DEFAULT_GEOJSON,
       microstatesGeoJsonUrl: opts.microstatesGeoJsonUrl || DEFAULT_MICRO_GEOJSON,
       internetNodesUrl: opts.internetNodesUrl || DEFAULT_INTERNET_NODES,
-      infraNodesUrl: opts.infraNodesUrl || DEFAULT_INFRA_NODES,
       airportNodesUrl: opts.airportNodesUrl || DEFAULT_AIRPORT_NODES,
       onLayerMode: typeof opts.onLayerMode === "function" ? opts.onLayerMode : function () {},
       onSelectCountry: typeof opts.onSelectCountry === "function" ? opts.onSelectCountry : function () {},
@@ -760,14 +765,12 @@
           var code = countryCodeOf(feat);
           if (code && code === selected) return "rgba(126, 164, 176, 0.22)";
           if (code && highlights[code]) return "rgba(110, 148, 160, 0.14)";
-          if (code && code === hoveredCode) return "rgba(148, 176, 186, 0.08)";
           return "rgba(92, 128, 138, 0.02)";
         })
         .polygonStrokeColor(function (feat) {
           var code = countryCodeOf(feat);
-          if (code && code === selected) return "rgba(34, 245, 126, 0.46)";
+          if (code && code === selected) return "rgba(58, 92, 102, 0.11)";
           if (code && highlights[code]) return "rgba(72, 128, 122, 0.16)";
-          if (code && code === hoveredCode) return "rgba(78, 118, 124, 0.14)";
           return "rgba(58, 92, 102, 0.11)";
         })
         .polygonSideColor(function (feat) {
@@ -784,6 +787,77 @@
         globe.polygonsData(nextPolygons);
       }
       markPolygonOrder();
+      applyDetailBorderVisibility();
+    }
+
+    function globeRadiusValue() {
+      return globe && typeof globe.getGlobeRadius === "function" ? globe.getGlobeRadius() : 100;
+    }
+
+    function clampDistanceRatio(ratio) {
+      var minRatio = MIN_CAMERA_DISTANCE_RATIO;
+      var maxRatio = MAX_CAMERA_DISTANCE_RATIO;
+      if (maxRatio < minRatio) maxRatio = minRatio;
+      var value = typeof ratio === "number" && isFinite(ratio) ? ratio : (1 + FOCUS_ALTITUDE);
+      return Math.max(minRatio, Math.min(maxRatio, value));
+    }
+
+    function clampAltitude(altitude) {
+      var ratio = 1 + (typeof altitude === "number" && isFinite(altitude) ? altitude : FOCUS_ALTITUDE);
+      return clampDistanceRatio(ratio) - 1;
+    }
+
+    function initialCameraAltitude() {
+      return clampAltitude(FOCUS_ALTITUDE);
+    }
+
+    function currentDistanceRatio(pov) {
+      if (pov && typeof pov.altitude === "number" && isFinite(pov.altitude)) return 1 + pov.altitude;
+      if (globe && typeof globe.camera === "function") {
+        var camera = globe.camera();
+        if (camera && camera.position && typeof camera.position.length === "function") {
+          return camera.position.length() / Math.max(1, globeRadiusValue());
+        }
+      }
+      if (globe && typeof globe.pointOfView === "function") {
+        var current = globe.pointOfView() || {};
+        if (typeof current.altitude === "number") return 1 + current.altitude;
+      }
+      return 1 + FOCUS_ALTITUDE;
+    }
+
+    function applyCameraDistanceLimits() {
+      if (!globe || typeof globe.controls !== "function") return;
+      var controls = globe.controls();
+      if (!controls) return;
+      var radius = globeRadiusValue();
+      controls.minDistance = radius * MIN_CAMERA_DISTANCE_RATIO;
+      controls.maxDistance = radius * MAX_CAMERA_DISTANCE_RATIO;
+      if (controls.maxDistance < controls.minDistance) controls.maxDistance = controls.minDistance;
+    }
+
+    function clampCameraDistance() {
+      if (!globe || typeof globe.camera !== "function") return;
+      applyCameraDistanceLimits();
+      var camera = globe.camera();
+      if (!camera || !camera.position || typeof camera.position.length !== "function") return;
+      var radius = globeRadiusValue();
+      var dist = camera.position.length();
+      if (!(dist > 0)) return;
+      var next = clampDistanceRatio(dist / radius) * radius;
+      if (Math.abs(next - dist) < 1e-4) return;
+      camera.position.multiplyScalar(next / dist);
+      var controls = globe.controls && globe.controls();
+      if (controls && typeof controls.update === "function") controls.update();
+    }
+
+    function setGlobePointOfView(pov, durationMs) {
+      if (!globe || typeof globe.pointOfView !== "function" || !pov) return;
+      globe.pointOfView({
+        lat: pov.lat,
+        lng: pov.lng,
+        altitude: clampAltitude(pov.altitude)
+      }, durationMs);
     }
 
     function markPolygonOrder() {
@@ -803,6 +877,213 @@
           material.needsUpdate = true;
         }
       });
+      applyDetailBorderVisibility();
+    }
+
+    function detailLineCtors() {
+      if (!globe || typeof globe.scene !== "function") return null;
+      var found = null;
+      globe.scene().traverse(function (obj) {
+        if (!found && obj && (obj.isLineSegments || obj.type === "LineSegments") && obj.material) found = obj;
+      });
+      if (!found) return null;
+      var base = presenceThree();
+      if (!base) return null;
+      return {
+        LineSegments: found.constructor,
+        LineBasicMaterial: found.material.constructor,
+        BufferGeometry: base.BufferGeometry,
+        Attribute: base.Attribute
+      };
+    }
+
+    function polarPoint(lat, lng, radius) {
+      var phi = (90 - lat) * Math.PI / 180;
+      var theta = (90 - lng) * Math.PI / 180;
+      var phiSin = Math.sin(phi);
+      return {
+        x: radius * phiSin * Math.cos(theta),
+        y: radius * Math.cos(phi),
+        z: radius * phiSin * Math.sin(theta)
+      };
+    }
+
+    function decodeTopoArc(topology, index) {
+      var arcs = topology && topology.arcs;
+      if (!arcs || !arcs.length) return [];
+      var reverse = index < 0;
+      var arc = arcs[reverse ? ~index : index];
+      if (!arc || !arc.length) return [];
+      var transform = topology.transform;
+      var scale = transform && transform.scale ? transform.scale : null;
+      var translate = transform && transform.translate ? transform.translate : null;
+      var x = 0;
+      var y = 0;
+      var coords = [];
+      for (var i = 0; i < arc.length; i++) {
+        var point = arc[i] || [];
+        x += Number(point[0]) || 0;
+        y += Number(point[1]) || 0;
+        var lng = scale ? x * scale[0] + translate[0] : x;
+        var lat = scale ? y * scale[1] + translate[1] : y;
+        coords.push([lng, lat]);
+      }
+      if (reverse) coords.reverse();
+      return coords;
+    }
+
+    function densifyBorderSegment(a, b, out) {
+      var lng1 = Number(a[0]) || 0;
+      var lat1 = Number(a[1]) || 0;
+      var lng2 = Number(b[0]) || 0;
+      var lat2 = Number(b[1]) || 0;
+      var dLng = lng2 - lng1;
+      if (dLng > 180) dLng -= 360;
+      if (dLng < -180) dLng += 360;
+      var dLat = lat2 - lat1;
+      var span = Math.max(Math.abs(dLng), Math.abs(dLat));
+      var steps = Math.max(1, Math.ceil(span / DETAIL_BORDER_STEP_DEG));
+      for (var s = 0; s < steps; s++) {
+        var t0 = s / steps;
+        var t1 = (s + 1) / steps;
+        out.push([lng1 + dLng * t0, lat1 + dLat * t0]);
+        out.push([lng1 + dLng * t1, lat1 + dLat * t1]);
+      }
+    }
+
+    function buildDetailBorderLines(topology) {
+      var ctors = detailLineCtors();
+      if (!ctors || !topology || !topology.arcs || !topology.arcs.length) return false;
+      disposeDetailBorders(false);
+      var pairs = [];
+      for (var i = 0; i < topology.arcs.length; i++) {
+        var coords = decodeTopoArc(topology, i);
+        for (var c = 1; c < coords.length; c++) densifyBorderSegment(coords[c - 1], coords[c], pairs);
+      }
+      if (!pairs.length) return false;
+      var radius = globeRadiusValue() * (1 + DETAIL_BORDER_ALTITUDE);
+      var positions = new Float32Array(pairs.length * 3);
+      for (var p = 0; p < pairs.length; p++) {
+        var xyz = polarPoint(pairs[p][1], pairs[p][0], radius);
+        positions[p * 3] = xyz.x;
+        positions[p * 3 + 1] = xyz.y;
+        positions[p * 3 + 2] = xyz.z;
+      }
+      var geometry = new ctors.BufferGeometry();
+      geometry.setAttribute("position", new ctors.Attribute(positions, 3));
+      var material = new ctors.LineBasicMaterial();
+      if (material.color && material.color.set) material.color.set(DETAIL_BORDER_COLOR);
+      material.transparent = true;
+      material.opacity = DETAIL_BORDER_OPACITY;
+      material.depthWrite = false;
+      material.depthTest = true;
+      material.needsUpdate = true;
+      var lines = new ctors.LineSegments(geometry, material);
+      lines.renderOrder = 2;
+      lines.frustumCulled = false;
+      lines.visible = false;
+      lines.raycast = function () {};
+      globe.scene().add(lines);
+      detailBorderLines = lines;
+      detailBorderMaterial = material;
+      return true;
+    }
+
+    function disposeDetailBorders(clearTopology) {
+      if (detailBorderLines && globe && typeof globe.scene === "function") {
+        try { globe.scene().remove(detailBorderLines); } catch (removeErr) {}
+      }
+      if (detailBorderLines && detailBorderLines.geometry && detailBorderLines.geometry.dispose) {
+        detailBorderLines.geometry.dispose();
+      }
+      if (detailBorderMaterial && detailBorderMaterial.dispose) detailBorderMaterial.dispose();
+      detailBorderLines = null;
+      detailBorderMaterial = null;
+      detailBordersVisible = false;
+      if (clearTopology) detailBorderTopology = null;
+    }
+
+    function abortDetailBorderLoad() {
+      if (!detailBorderAbort) return;
+      try { detailBorderAbort.abort(); } catch (abortErr) {}
+      detailBorderAbort = null;
+    }
+
+    function applyDetailBorderVisibility() {
+      if (detailBorderLines) detailBorderLines.visible = !!detailBordersVisible && !isMapExpanded;
+      if (!globe || typeof globe.scene !== "function") return;
+      globe.scene().traverse(function (obj) {
+        if (!obj || !(obj.isLineSegments || obj.type === "LineSegments")) return;
+        if (obj === detailBorderLines) return;
+        var parent = obj.parent;
+        if (!parent || parent.__globeObjType !== "polygon") return;
+        if (!detailBordersVisible) {
+          obj.visible = true;
+          return;
+        }
+        var code = countryCodeOf(parent.__data);
+        obj.visible = isMicroCode(code);
+      });
+    }
+
+    function syncDetailBorders(pov) {
+      if (!globe || destroyed || isMapExpanded) {
+        if (detailBordersVisible) {
+          detailBordersVisible = false;
+          applyDetailBorderVisibility();
+        }
+        return;
+      }
+      var ratio = currentDistanceRatio(pov);
+      if (ratio <= DETAIL_BORDER_LOAD_RATIO) loadDetailBorders();
+      if (detailBorderState === "loaded" && detailBorderTopology && !detailBorderLines) {
+        buildDetailBorderLines(detailBorderTopology);
+      }
+      var nextVisible = false;
+      if (detailBorderState === "loaded" && detailBorderLines) {
+        nextVisible = detailBordersVisible
+          ? ratio <= DETAIL_BORDER_HIDE_RATIO
+          : ratio <= DETAIL_BORDER_LOAD_RATIO;
+      }
+      if (nextVisible !== detailBordersVisible) {
+        detailBordersVisible = nextVisible;
+      }
+      applyDetailBorderVisibility();
+    }
+
+    function loadDetailBorders() {
+      if (destroyed || detailBorderState === "loading" || detailBorderState === "loaded" || detailBorderState === "failed") return;
+      if (typeof fetch !== "function") {
+        detailBorderState = "failed";
+        return;
+      }
+      detailBorderState = "loading";
+      detailBorderAbort = typeof AbortController === "function" ? new AbortController() : null;
+      var signal = detailBorderAbort ? detailBorderAbort.signal : null;
+      fetch(DETAIL_BORDER_URL, signal ? { signal: signal } : undefined)
+        .then(function (res) {
+          if (!res.ok) throw new Error("detail-border-http");
+          return res.json();
+        })
+        .then(function (topology) {
+          if (destroyed || (signal && signal.aborted)) return;
+          if (!topology || topology.type !== "Topology" || !topology.arcs || !topology.arcs.length) {
+            throw new Error("detail-border-format");
+          }
+          detailBorderTopology = topology;
+          detailBorderState = "loaded";
+          detailBorderAbort = null;
+          buildDetailBorderLines(topology);
+          syncDetailBorders();
+          wakeRenderer(1400);
+        })
+        .catch(function (err) {
+          if (destroyed || (err && err.name === "AbortError") || (signal && signal.aborted)) return;
+          detailBorderState = "failed";
+          detailBorderAbort = null;
+          detailBordersVisible = false;
+          applyDetailBorderVisibility();
+        });
     }
 
     function syncMicroOutlineVisibility(pov) {
@@ -1511,11 +1792,6 @@
           near: clusterRhythmNodes(microRhythmNodesCache, "near")
         }
       };
-      infraClusterSets = {
-        far: clusterRhythmNodes(infraNodes, "far"),
-        mid: clusterRhythmNodes(infraNodes, "mid"),
-        near: clusterRhythmNodes(infraNodes, "near")
-      };
       airportClusterSets = {
         far: clusterRhythmNodes(airportNodes, "far"),
         mid: clusterRhythmNodes(airportNodes, "mid"),
@@ -1525,7 +1801,6 @@
     }
 
     function activeRhythmNodes() {
-      if (layerMode === "infra") return infraNodes;
       if (layerMode === "airports") return airportNodes;
       return internetNodes;
     }
@@ -1540,7 +1815,7 @@
       if (layerMode === "cities") {
         for (i = 0; i < microRhythmNodesCache.length; i++) indexRhythmNode(rhythmGrid, microRhythmNodesCache[i]);
       }
-      var pools = [internetNodes, infraNodes, airportNodes, microRhythmNodesCache];
+      var pools = [internetNodes, airportNodes, microRhythmNodesCache];
       for (var p = 0; p < pools.length; p++) {
         for (i = 0; i < pools[p].length; i++) {
           if (pools[p][i].tz && rhythmTzList.indexOf(pools[p][i].tz) < 0) rhythmTzList.push(pools[p][i].tz);
@@ -1617,20 +1892,6 @@
       var bands = ["far", "mid", "near"];
       var tiers = ["active", "transition", "quiet"];
       if (internetMeshes.length) {
-        if (!infraMeshes.length) {
-          for (var ib0 = 0; ib0 < bands.length; ib0++) {
-            for (var it0 = 0; it0 < tiers.length; it0++) {
-              var infraPoints0 = new ctors.Points(new ctors.BufferGeometry(), rhythmMaterials[tiers[it0]]);
-              infraPoints0.raycast = function () {};
-              infraPoints0.frustumCulled = false;
-              infraPoints0.renderOrder = 3;
-              infraPoints0.visible = false;
-              infraPoints0.userData = { tier: tiers[it0], micro: false, band: bands[ib0], capacity: 0, count: 0, infra: true };
-              globe.scene().add(infraPoints0);
-              infraMeshes.push(infraPoints0);
-            }
-          }
-        }
         if (!airportMeshes.length) {
           for (var ab0 = 0; ab0 < bands.length; ab0++) {
             for (var at0 = 0; at0 < tiers.length; at0++) {
@@ -1667,19 +1928,6 @@
           internetMeshes.push(microPoints);
         }
       }
-      if (infraMeshes.length) return;
-      for (var ib = 0; ib < bands.length; ib++) {
-        for (var it = 0; it < tiers.length; it++) {
-          var infraPoints = new ctors.Points(new ctors.BufferGeometry(), rhythmMaterials[tiers[it]]);
-          infraPoints.raycast = function () {};
-          infraPoints.frustumCulled = false;
-          infraPoints.renderOrder = 3;
-          infraPoints.visible = false;
-          infraPoints.userData = { tier: tiers[it], micro: false, band: bands[ib], capacity: 0, count: 0, infra: true };
-          globe.scene().add(infraPoints);
-          infraMeshes.push(infraPoints);
-        }
-      }
       if (airportMeshes.length) return;
       for (var ab = 0; ab < bands.length; ab++) {
         for (var at = 0; at < tiers.length; at++) {
@@ -1711,17 +1959,12 @@
       rhythmClusterBand = clusterBandForAltitude(altitude);
       microRhythmVisible = altitude < MICROSTATE_VISIBLE_ALTITUDE;
       var citiesOn = layerMode === "cities";
-      var infraOn = layerMode === "infra";
       var airportsOn = layerMode === "airports";
       for (var i = 0; i < internetMeshes.length; i++) {
         var mesh = internetMeshes[i];
         var show = citiesOn && mesh.userData.band === rhythmClusterBand && mesh.userData.count > 0;
         if (mesh.userData.micro && (!microRhythmVisible || !citiesOn)) show = false;
         mesh.visible = show;
-      }
-      for (i = 0; i < infraMeshes.length; i++) {
-        var infraMesh = infraMeshes[i];
-        infraMesh.visible = infraOn && infraMesh.userData.band === rhythmClusterBand && infraMesh.userData.count > 0;
       }
       for (i = 0; i < airportMeshes.length; i++) {
         var airportMesh = airportMeshes[i];
@@ -1741,7 +1984,7 @@
       applyRhythmColors(new Date());
       syncRhythmVisibility();
       renderPresenceDots();
-      rhythmLayerReady = internetNodes.length > 0 && internetMeshes.length === 18 && (!infraNodes.length || infraMeshes.length === 9) && (!airportNodes.length || airportMeshes.length === 9);
+      rhythmLayerReady = internetNodes.length > 0 && internetMeshes.length === 18 && (!airportNodes.length || airportMeshes.length === 9);
     }
 
     function bucketRhythmClusters(clusters, date) {
@@ -1779,21 +2022,6 @@
           mesh.material = rhythmMaterials[tier];
           fillRhythmPoints(ctors, mesh, items || [], mesh.userData.micro ? MICRO_ALTITUDE : INTERNET_ALTITUDE, zoom);
           mesh.userData.count = (items || []).length;
-        }
-      }
-      if (!infraClusterSets) prepareRhythmData();
-      for (b = 0; b < bands.length; b++) {
-        var infraBand = bands[b];
-        var infraZoom = rhythmBandZoom(infraBand);
-        var infraBuckets = bucketRhythmClusters((infraClusterSets && infraClusterSets[infraBand]) || [], date);
-        for (i = 0; i < infraMeshes.length; i++) {
-          var infraMesh = infraMeshes[i];
-          if (infraMesh.userData.band !== infraBand) continue;
-          var infraTier = infraMesh.userData.tier;
-          var infraItems = infraBuckets[infraTier] || [];
-          infraMesh.material = rhythmMaterials[infraTier];
-          fillRhythmPoints(ctors, infraMesh, infraItems, INTERNET_ALTITUDE, infraZoom);
-          infraMesh.userData.count = infraItems.length;
         }
       }
       if (!airportClusterSets) prepareRhythmData();
@@ -1844,42 +2072,6 @@
       return list;
     }
 
-    function angularDistance(lat1, lng1, lat2, lng2) {
-      var dLat = lat1 - lat2;
-      var dLng = lng1 - lng2;
-      if (dLng > 180) dLng -= 360;
-      if (dLng < -180) dLng += 360;
-      return Math.sqrt(dLat * dLat + dLng * dLng);
-    }
-
-    function nearestRhythmNode(lat, lng, maxDeg) {
-      if (!rhythmGrid) prepareRhythmData();
-      var best = null;
-      var bestDist = maxDeg;
-      var reach = Math.ceil(maxDeg / 2) + 1;
-      var lat0 = Math.floor((Math.max(-90, Math.min(89.999, lat)) + 90) / 2);
-      var lng0 = Math.floor(((((lng + 180) % 360) + 360) % 360) / 2);
-      for (var dy = -reach; dy <= reach; dy++) {
-        var latCell = lat0 + dy;
-        if (latCell < 0 || latCell > 89) continue;
-        for (var dx = -reach; dx <= reach; dx++) {
-          var lngCell = ((lng0 + dx) % 180 + 180) % 180;
-          var bucket = rhythmGrid[latCell + ":" + lngCell];
-          if (!bucket) continue;
-          for (var i = 0; i < bucket.length; i++) {
-            var node = bucket[i];
-            if (node.micro && (!microRhythmVisible || layerMode !== "cities")) continue;
-            var dist = angularDistance(lat, lng, node.lat, node.lng);
-            if (dist <= bestDist) {
-              best = node;
-              bestDist = dist;
-            }
-          }
-        }
-      }
-      return best;
-    }
-
     function showCityLabel(node) {
       if (!ui.city) return;
       if (!node) {
@@ -1896,10 +2088,6 @@
         var airportLabel = node.airportType === "large" ? "대형 공항" : "중형 공항";
         var airportPlace = [node.city, node.countryKo].filter(Boolean).join(", ");
         text = node.nameKo + (code ? " · " + code : "") + " · " + airportLabel + (airportPlace ? " · " + airportPlace : "") + " · 현지 " + clock.hhmm;
-      } else if (node.kind === "landing") {
-        var kindLabel = "해저케이블 거점";
-        var place = [node.city, node.countryKo].filter(Boolean).join(", ");
-        text = node.nameKo + " · " + kindLabel + (place ? " · " + place : "") + " · 현지 " + clock.hhmm;
       } else {
         text = node.nameKo + ", " + node.countryKo + " · 현지 " + clock.hhmm;
       }
@@ -1932,11 +2120,6 @@
         ui.modeCities.classList.toggle("is-active", citiesActive);
         ui.modeCities.setAttribute("aria-pressed", citiesActive ? "true" : "false");
       }
-      if (ui.modeInfra) {
-        var infraActive = layerMode === "infra";
-        ui.modeInfra.classList.toggle("is-active", infraActive);
-        ui.modeInfra.setAttribute("aria-pressed", infraActive ? "true" : "false");
-      }
       if (ui.modeAirports) {
         var airportsActive = layerMode === "airports";
         ui.modeAirports.classList.toggle("is-active", airportsActive);
@@ -1945,12 +2128,12 @@
     }
 
     function setLayerMode(next) {
-      var mode = next === "infra" || next === "airports" ? next : "cities";
+      var mode = next === "airports" ? "airports" : "cities";
       if (layerMode === mode) return;
       layerMode = mode;
       selectedCityId = "";
       cityLabelKey = "";
-      if (!rhythmClusterSets || !infraClusterSets || !airportClusterSets) prepareRhythmData();
+      if (!rhythmClusterSets || !airportClusterSets) prepareRhythmData();
       else rebuildRhythmIndex();
       updateModeButtons();
       syncRhythmVisibility();
@@ -1962,10 +2145,6 @@
 
     function onModeCities() {
       setLayerMode("cities");
-    }
-
-    function onModeInfra() {
-      setLayerMode("infra");
     }
 
     function onModeAirports() {
@@ -1982,32 +2161,82 @@
         if (!rhythmNodeById) prepareRhythmData();
         node = rhythmNodeById[selectedCityId] || null;
         if (node && node.micro && (!microRhythmVisible || layerMode !== "cities")) node = null;
-        if (node && layerMode === "infra" && node.kind !== "landing") node = null;
         if (node && layerMode === "airports" && node.airportType !== "large" && node.airportType !== "medium") node = null;
-        if (node && layerMode === "cities" && (node.kind === "landing" || node.airportType === "large" || node.airportType === "medium")) node = null;
-      }
-      if (!node) {
-        var pov = globe.pointOfView();
-        if (pov) node = nearestRhythmNode(pov.lat, pov.lng, 8);
+        if (node && layerMode === "cities" && (node.airportType === "large" || node.airportType === "medium")) node = null;
       }
       showCityLabel(node);
     }
 
-    function selectCityNearTap() {
-      if (!globe || !lastGlobePointer || typeof globe.toGlobeCoords !== "function") {
-        tapSelectedRhythmNode = false;
-        refreshCityLabel();
-        return;
+    function visibleTapClusters() {
+      if (!rhythmClusterSets) prepareRhythmData();
+      var altitude = globe && globe.pointOfView ? ((globe.pointOfView() || {}).altitude) : FOCUS_ALTITUDE;
+      var band = rhythmClusterBand || clusterBandForAltitude(altitude);
+      var clusters = [];
+      if (layerMode === "airports") {
+        clusters = ((airportClusterSets && airportClusterSets[band]) || []).slice();
+      } else {
+        clusters = ((rhythmClusterSets && rhythmClusterSets.city && rhythmClusterSets.city[band]) || []).slice();
+        if (microRhythmVisible) {
+          clusters = clusters.concat((rhythmClusterSets.micro && rhythmClusterSets.micro[band]) || []);
+        }
       }
+      return { band: band, clusters: clusters };
+    }
+
+    function rhythmPointFacesCamera(lat, lng, altitude) {
+      if (!globe || typeof globe.camera !== "function" || typeof globe.getCoords !== "function") return false;
+      var camera = globe.camera();
+      var pos = globe.getCoords(lat, lng, altitude);
+      if (!camera || !camera.position || !pos) return false;
+      var cam = camera.position;
+      return (cam.x * pos.x + cam.y * pos.y + cam.z * pos.z) > (pos.x * pos.x + pos.y * pos.y + pos.z * pos.z);
+    }
+
+    function rhythmNodeAtScreen(clientX, clientY) {
+      if (!globe || typeof globe.getScreenCoords !== "function") return null;
       var canvas = globe.renderer && globe.renderer() && globe.renderer().domElement;
-      var rect = canvas && canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
-      var geo = globe.toGlobeCoords(lastGlobePointer.x - rect.left, lastGlobePointer.y - rect.top);
-      if (!geo) {
+      if (!canvas || !canvas.getBoundingClientRect) return null;
+      var rect = canvas.getBoundingClientRect();
+      var tapX = clientX - rect.left;
+      var tapY = clientY - rect.top;
+      var pack = visibleTapClusters();
+      var zoom = rhythmBandZoom(pack.band);
+      var buckets = bucketRhythmClusters(pack.clusters, new Date());
+      var tiers = ["active", "transition", "quiet"];
+      var best = null;
+      var bestDist = Infinity;
+      for (var t = 0; t < tiers.length; t++) {
+        var items = buckets[tiers[t]] || [];
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          var node = item && item.node;
+          if (!node) continue;
+          var altitude = node.micro ? MICRO_ALTITUDE : INTERNET_ALTITUDE;
+          if (!rhythmPointFacesCamera(node.lat, node.lng, altitude)) continue;
+          var screen = globe.getScreenCoords(node.lat, node.lng, altitude);
+          if (!screen) continue;
+          var dx = screen.x - tapX;
+          var dy = screen.y - tapY;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+          var css = Math.max(1.2, rhythmPixelSize(item.weight, item.count) * zoom * (item.tierScale || 1));
+          var hit = css / 2 + RHYTHM_TAP_PAD_PX;
+          if (dist <= hit && dist < bestDist) {
+            best = node;
+            bestDist = dist;
+          }
+        }
+      }
+      return best;
+    }
+
+    function selectCityNearTap() {
+      if (!globe || !lastGlobePointer) {
+        selectedCityId = "";
         tapSelectedRhythmNode = false;
         refreshCityLabel();
         return;
       }
-      var node = nearestRhythmNode(geo.lat, geo.lng, 1.6);
+      var node = rhythmNodeAtScreen(lastGlobePointer.x, lastGlobePointer.y);
       selectedCityId = node ? node.id : "";
       tapSelectedRhythmNode = !!node;
       refreshCityLabel();
@@ -2097,12 +2326,17 @@
       if (event && event.preventDefault) event.preventDefault();
       pauseGlobeRenderer();
       stopRhythmClock();
+      disposeDetailBorders(false);
       if (ui.recover) ui.recover.hidden = false;
     }
 
     function onContextRestored() {
       if (ui.recover) ui.recover.hidden = true;
       applyPixelRatio();
+      if (detailBorderState === "loaded" && detailBorderTopology) {
+        buildDetailBorderLines(detailBorderTopology);
+        syncDetailBorders();
+      }
       if (sceneRevealed) refreshRhythm();
       wakeRenderer(1400);
       scheduleRhythmClock();
@@ -2169,10 +2403,6 @@
           if (internetMeshes[i].geometry && internetMeshes[i].geometry.dispose) internetMeshes[i].geometry.dispose();
           scene.remove(internetMeshes[i]);
         }
-        for (i = 0; i < infraMeshes.length; i++) {
-          if (infraMeshes[i].geometry && infraMeshes[i].geometry.dispose) infraMeshes[i].geometry.dispose();
-          scene.remove(infraMeshes[i]);
-        }
         for (i = 0; i < airportMeshes.length; i++) {
           if (airportMeshes[i].geometry && airportMeshes[i].geometry.dispose) airportMeshes[i].geometry.dispose();
           scene.remove(airportMeshes[i]);
@@ -2188,13 +2418,11 @@
         for (i = 0; i < microRhythmMeshes.length; i++) scene.remove(microRhythmMeshes[i].mesh);
       }
       internetMeshes = [];
-      infraMeshes = [];
       airportMeshes = [];
       microRhythmMeshes = [];
       microRhythmNodesCache = [];
       rhythmClusterBand = "";
       rhythmClusterSets = null;
-      infraClusterSets = null;
       airportClusterSets = null;
       rhythmGrid = null;
       rhythmNodeById = null;
@@ -2278,6 +2506,9 @@
       drawSpaceBackground(ui.space, size.width, size.height);
       if (!globe) return;
       globe.width(size.width).height(size.height);
+      applyCameraDistanceLimits();
+      clampCameraDistance();
+      syncDetailBorders();
       applyPixelRatio();
       if (ui.flat.classList.contains("is-open") && state.selectedCountryCode) {
         drawFlatCountry(state.selectedCountryCode);
@@ -2394,8 +2625,8 @@
     function applyStartCountryCamera() {
       if (!globe || hasUserInteracted || !startCountry || typeof globe.pointOfView !== "function") return;
       var current = globe.pointOfView() || {};
-      var altitude = typeof current.altitude === "number" ? current.altitude : FOCUS_ALTITUDE;
-      globe.pointOfView({ lat: startCountry.lat, lng: startCountry.lng, altitude: altitude }, 0);
+      var altitude = typeof current.altitude === "number" ? current.altitude : initialCameraAltitude();
+      setGlobePointOfView({ lat: startCountry.lat, lng: startCountry.lng, altitude: altitude }, 0);
       if (freeRotate && freeRotate.alignNorth) freeRotate.alignNorth();
       wakeRenderer(1400);
     }
@@ -3259,17 +3490,10 @@
 
     function clearPendingGlobeTap() {
       clearSingleTapTimer();
-      lastGlobeTap = null;
       if (previewCountryCode) {
         previewCountryCode = "";
         refreshPolygons();
       }
-    }
-
-    function pointerDistance(a, b) {
-      var dx = a.x - b.x;
-      var dy = a.y - b.y;
-      return Math.sqrt(dx * dx + dy * dy);
     }
 
     function confirmCountryLocate(code, silent, resetNorth, preserveAltitude) {
@@ -3290,7 +3514,7 @@
         var altitude = preserveAltitude && typeof current.altitude === "number"
           ? current.altitude
           : (isMicroCode(next) ? MICROSTATE_SEARCH_ALTITUDE : COUNTRY_ALTITUDE);
-        globe.pointOfView({
+        setGlobePointOfView({
           lat: country.lat,
           lng: country.lng,
           altitude: altitude
@@ -3330,22 +3554,9 @@
     function handleGlobeCountryTap(code, x, y) {
       var next = normalizeCode(code);
       if (!next || isMapExpanded) return;
-      var now = Date.now();
-      var point = { x: x, y: y };
-      var isDouble = !!(
-        lastGlobeTap &&
-        lastGlobeTap.code === next &&
-        now - lastGlobeTap.time <= GLOBE_DOUBLE_TAP_MS &&
-        pointerDistance(lastGlobeTap, point) <= GLOBE_DOUBLE_TAP_PX
-      );
       previewCountryCode = next;
       refreshPolygons();
-      if (isDouble) {
-        expandCountryMap(next, false);
-        return;
-      }
       clearSingleTapTimer();
-      lastGlobeTap = { code: next, time: now, x: x, y: y };
       singleTapTimer = setTimeout(function () {
         singleTapTimer = null;
         previewCountryCode = "";
@@ -3746,7 +3957,6 @@
       ui.zoomOut.addEventListener("click", onZoomOut);
       ui.zoomReset.addEventListener("click", onZoomReset);
       if (ui.modeCities) ui.modeCities.addEventListener("click", onModeCities);
-      if (ui.modeInfra) ui.modeInfra.addEventListener("click", onModeInfra);
       if (ui.modeAirports) ui.modeAirports.addEventListener("click", onModeAirports);
       if (ui.recoverBtn) ui.recoverBtn.addEventListener("click", onRecoverClick);
       container.addEventListener("pointerdown", onPointerDown, true);
@@ -3774,7 +3984,6 @@
       ui.zoomOut.removeEventListener("click", onZoomOut);
       ui.zoomReset.removeEventListener("click", onZoomReset);
       if (ui.modeCities) ui.modeCities.removeEventListener("click", onModeCities);
-      if (ui.modeInfra) ui.modeInfra.removeEventListener("click", onModeInfra);
       if (ui.modeAirports) ui.modeAirports.removeEventListener("click", onModeAirports);
       if (ui.recoverBtn) ui.recoverBtn.removeEventListener("click", onRecoverClick);
       ui.stage.removeEventListener("wheel", onGlobeWheel);
@@ -3840,22 +4049,18 @@
         handleGlobeOceanTap();
       });
 
-      if (!isCoarsePointer()) {
-        globe.onPolygonHover(function (polygon) {
-          hoveredCode = polygon ? countryCodeOf(polygon) : "";
-          refreshPolygons();
-        });
-      }
-
-      globe.pointOfView({ lat: 22, lng: 18, altitude: FOCUS_ALTITUDE }, 0);
+      applyCameraDistanceLimits();
+      setGlobePointOfView({ lat: 22, lng: 18, altitude: initialCameraAltitude() }, 0);
       if (controls && typeof globe.camera === "function") {
         controls.update();
         freeRotate = createFreeRotate(controls);
       }
       globe.onZoom(function (pov) {
+        clampCameraDistance();
         syncMicroOutlineVisibility(pov);
         syncMicroRhythmVisibility(pov);
         syncPresenceScale(pov);
+        syncDetailBorders(pov);
         wakeRenderer(1400);
         scheduleCityLabel();
       });
@@ -3863,11 +4068,12 @@
       bindContextCanvas();
       resize();
       wakeRenderer(1600);
-      globe.pointOfView({ lat: 22, lng: 18, altitude: FOCUS_ALTITUDE }, 0);
+      setGlobePointOfView({ lat: 22, lng: 18, altitude: initialCameraAltitude() }, 0);
       if (startCountry) applyStartCountryCamera();
       else if (freeRotate && freeRotate.alignNorth) freeRotate.alignNorth();
       viewApplied = true;
       syncMicroOutlineVisibility();
+      syncDetailBorders();
       refreshPolygons();
       polygonsApplied = true;
       refreshPoints();
@@ -3949,7 +4155,6 @@
       loadGeoJson(state.countriesGeoJsonUrl, loadSignal),
       loadGeoJson(state.microstatesGeoJsonUrl, loadSignal),
       loadInternetNodes(state.internetNodesUrl, loadSignal),
-      loadInternetNodes(state.infraNodesUrl, loadSignal),
       loadInternetNodes(state.airportNodesUrl, loadSignal)
     ]).then(function (result) {
       if (destroyed || (loadSignal && loadSignal.aborted)) return;
@@ -3957,8 +4162,7 @@
       ingestGeoJson(result[1]);
       ingestMicroGeoJson(result[2]);
       internetNodes = Array.isArray(result[3]) ? result[3] : [];
-      infraNodes = Array.isArray(result[4]) ? result[4] : [];
-      airportNodes = Array.isArray(result[5]) ? result[5] : [];
+      airportNodes = Array.isArray(result[4]) ? result[4] : [];
       if (!startCountry && startGeoSettled && !hasUserInteracted) {
         var tzCountry = timezoneStartCountry();
         if (tzCountry) settleStartCountry(tzCountry, true);
@@ -4013,11 +4217,12 @@
         if (loadAbort) {
           try { loadAbort.abort(); } catch (abortErr) {}
         }
+        abortDetailBorderLoad();
+        disposeDetailBorders(true);
         cancelRevealWork();
         unbindContextCanvas();
         clearRhythmLayer();
         internetNodes = [];
-        infraNodes = [];
         airportNodes = [];
         clearPendingGlobeTap();
         closeFlatOverlay();

@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: staticCache }]
       },
       {
+        source: "/data/countries-50m.json",
+        headers: [{ key: "Cache-Control", value: staticCache }]
+      },
+      {
         source: "/textures/:path*",
         headers: [{ key: "Cache-Control", value: staticCache }]
       }

@@ -17,7 +17,7 @@ type GlobeNebulaApi = {
       onSelectCountry: (code: string) => void;
       onSelectPin: (pin: unknown) => void;
       onClose: () => void;
-      onLayerMode?: (mode: "cities" | "infra" | "airports") => void;
+      onLayerMode?: (mode: "cities" | "airports") => void;
     }
   ) => GlobeHandle;
 };
@@ -61,9 +61,7 @@ export default function GlobeHost() {
   const globeRef = useRef<GlobeHandle | null>(null);
   const dotsRef = useRef<PresenceDot[]>([]);
   const { dots, totalCount } = usePresence();
-  const [layerMode, setLayerMode] = useState<"cities" | "infra" | "airports">("cities");
-  const [sourceOpen, setSourceOpen] = useState(false);
-  const sourceRef = useRef<HTMLDivElement | null>(null);
+  const [layerMode, setLayerMode] = useState<"cities" | "airports">("cities");
 
   dotsRef.current = dots;
 
@@ -92,7 +90,7 @@ export default function GlobeHost() {
           console.log("onClose");
         },
         onLayerMode: (mode) => {
-          setLayerMode(mode === "infra" || mode === "airports" ? mode : "cities");
+          setLayerMode(mode === "airports" ? "airports" : "cities");
         }
       });
       globeRef.current = instance;
@@ -117,17 +115,6 @@ export default function GlobeHost() {
     globeRef.current?.setPresenceDots?.(dots);
   }, [dots]);
 
-  useEffect(() => {
-    if (!sourceOpen) return;
-    function onPointerDown(event: PointerEvent) {
-      const root = sourceRef.current;
-      if (root && event.target instanceof Node && root.contains(event.target)) return;
-      setSourceOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [sourceOpen]);
-
   return (
     <>
       <div id="ilc-globe-host" ref={hostRef} />
@@ -136,39 +123,7 @@ export default function GlobeHost() {
         <span>내 위치</span>
         <span>현재 접속 {totalCount}</span>
         <span className="ilc-rhythm-badge-dot" />
-        <span>{layerMode === "airports" ? "주요 공항 · 현지 시각" : layerMode === "infra" ? "해저케이블 거점 · 현지 시각" : "주요 도시 · 현지 시각"}</span>
-      </div>
-      <div className="ilc-source" ref={sourceRef}>
-        {sourceOpen ? (
-          <div className="ilc-source-caption">
-            <p>
-              도시:{" "}
-              <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">
-                GeoNames (CC BY 4.0)
-              </a>
-            </p>
-            <p>
-              해저케이블 거점:{" "}
-              <a href="https://www.submarinecablemap.com/" target="_blank" rel="noopener noreferrer">
-                TeleGeography Submarine Cable Map (지도 인용 CC BY-SA 4.0)
-              </a>
-            </p>
-            <p>
-              주요 공항:{" "}
-              <a href="https://ourairports.com/data/" target="_blank" rel="noopener noreferrer">
-                OurAirports (Public Domain)
-              </a>
-            </p>
-          </div>
-        ) : null}
-        <button
-          type="button"
-          className="ilc-source-trigger"
-          aria-expanded={sourceOpen}
-          onClick={() => setSourceOpen((open) => !open)}
-        >
-          출처
-        </button>
+        <span>{layerMode === "airports" ? "주요 공항 · 현지 시각" : "주요 도시 · 현지 시각"}</span>
       </div>
     </>
   );
