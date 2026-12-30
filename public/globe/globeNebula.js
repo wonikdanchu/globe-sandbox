@@ -484,6 +484,9 @@
     var onSelectMapUser = typeof opts.onSelectMapUser === "function" ? opts.onSelectMapUser : function () {};
     var presenceOtherPoints = null;
     var selectedCityId = "";
+    // When set, the host draws the place card instead of the built-in label.
+    var onPlaceCard = typeof opts.onPlaceCard === "function" ? opts.onPlaceCard : null;
+    var placeCardId = "";
     var microRhythmVisible = false;
     var sceneRevealed = false;
     var revealForced = false;
@@ -2221,6 +2224,10 @@
     }
 
     function hideCityLabel() {
+      if (placeCardId) {
+        placeCardId = "";
+        onPlaceCard(null);
+      }
       if (!ui.city) return;
       if (!cityLabelKey && ui.city.hidden) return;
       cityLabelKey = "";
@@ -2240,6 +2247,14 @@
       var height = rect ? rect.height : 0;
       if (!width || !height) return false;
       if (screen.x < 0 || screen.y < 0 || screen.x > width || screen.y > height) return false;
+      if (onPlaceCard) {
+        // Report the anchor once; later refreshes of the same node keep the card still.
+        if (placeCardId !== node.id) {
+          placeCardId = node.id;
+          onPlaceCard({ node: node, x: rect.left + screen.x, y: rect.top + screen.y });
+        }
+        return true;
+      }
       ui.city.hidden = false;
       var labelWidth = ui.city.offsetWidth || 0;
       var half = labelWidth / 2;
@@ -3472,6 +3487,22 @@
       confirmCountryLocate(country.isoA2, false, true);
     }
 
+    // Flies back to the viewer's own dot with north up, keeping any closer zoom.
+    function focusSelf(lat, lng, code) {
+      if (!globe || typeof lat !== "number" || typeof lng !== "number") return;
+      markUserInteracted();
+      clearPendingGlobeTap();
+      dismissCityLabel();
+      var selected = normalizeCode(state.selectedCountryCode);
+      if (selected && selected !== normalizeCode(code)) clearCountrySelection(false);
+      var current = globe.pointOfView() || {};
+      var altitude = typeof current.altitude === "number" ? Math.min(current.altitude, FOCUS_ALTITUDE) : FOCUS_ALTITUDE;
+      var duration = 800;
+      if (freeRotate) freeRotate.fly(true, duration);
+      wakeRenderer(2200);
+      setGlobePointOfView({ lat: lat, lng: lng, altitude: altitude }, duration);
+    }
+
     function pointerPos(event) {
       var point = event.changedTouches ? event.changedTouches[0] : event;
       return { x: point.clientX, y: point.clientY, t: Date.now() };
@@ -3821,12 +3852,20 @@
         if (destroyed) return;
         focusCountry(code);
       },
+      focusSelf: function (lat, lng, code) {
+        if (destroyed) return;
+        focusSelf(lat, lng, code);
+      },
       setMapUsers: function (users) {
         if (destroyed) return;
         setMapUsers(users);
       },
       closeMapUser: function () {
         selectedMapUser = "";
+      },
+      closePlaceCard: function () {
+        if (destroyed) return;
+        dismissCityLabel();
       },
       // Read access for separately mounted layers.
       getLayerContext: function () {

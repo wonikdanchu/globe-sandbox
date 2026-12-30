@@ -10,6 +10,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import AccountPanel from "./AccountPanel";
 import ActivityMenu from "./ActivityMenu";
 import DelayLetterButton from "./DelayLetterButton";
+import LocateButton from "./LocateButton";
 import styles from "./AuthSheet.module.css";
 
 const PENDING_KEY = "globe-auth-pending-otp";
@@ -121,9 +122,11 @@ export default function AuthSheet({
   locationName = "",
   dotsHidden,
   onDotsHiddenChange,
+  onLocate,
   onViewerChange
 }: {
   locationName?: string;
+  onLocate?: () => void;
   dotsHidden?: boolean;
   onDotsHiddenChange?: (hidden: boolean) => void;
   onViewerChange?: (viewer: MapViewer) => void;
@@ -424,6 +427,7 @@ export default function AuthSheet({
 
   return (
     <div className={styles.root}>
+      {onLocate && <LocateButton raised={!!store.profile} onLocate={onLocate} />}
       {store.profile && (
         <ActivityMenu
           key={store.profile.id}

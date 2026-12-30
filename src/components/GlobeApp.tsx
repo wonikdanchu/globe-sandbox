@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useMapUsers, type MapLocation, type MapViewer } from "@/hooks/useMapUsers";
 import { ENABLE_DUMMY_DOTS } from "@/lib/dummyActivityDots";
 import type { MapUser } from "@/lib/supabase/mapUsers";
@@ -36,6 +36,8 @@ export default function GlobeApp() {
 
   const selected = anchor ? users.find((user) => user.handle === anchor.handle) : undefined;
   const close = useCallback(() => setAnchor(null), []);
+  const locateRef = useRef<(() => void) | null>(null);
+  const locate = useCallback(() => locateRef.current?.(), []);
 
   return (
     <>
@@ -45,6 +47,7 @@ export default function GlobeApp() {
         mapUserOpen={!!selected}
         onSelectMapUser={setAnchor}
         onSelfLocation={setLocation}
+        locateRef={locateRef}
       />
       {anchor && selected && (
         <MapUserCard user={selected} anchor={anchor} locationName={formatMapUserLocation(selected)} onClose={close} />
@@ -53,6 +56,7 @@ export default function GlobeApp() {
         locationName={location ? formatLocation(location.countryCode, location.city) : ""}
         dotsHidden={dotsHidden}
         onDotsHiddenChange={ENABLE_DUMMY_DOTS ? setDotsHidden : undefined}
+        onLocate={location ? locate : undefined}
         onViewerChange={setViewer}
       />
     </>

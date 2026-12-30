@@ -437,6 +437,15 @@
   z-index: 21;
 }
 
+/* Sits 10px above the profile button, or above the activity button when that is shown. */
+.locate {
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+}
+
+.locate[data-raised="true"] {
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+}
+
 .activityBtn {
   position: static;
 }
