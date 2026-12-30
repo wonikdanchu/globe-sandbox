@@ -1,21 +1,40 @@
 import { DUMMY_DOT_COLOR, type DummyActivityDot, type DummySourceNode } from "./dummyActivityDots";
 
-// Base diameter of the visible red self dot (.ilc-globe-self::after in globe.css).
-export const DUMMY_DOT_CSS_PX = 6;
-// Extra sprite room on each side for the antialiased edge.
-const EDGE_PAD_CSS_PX = 1;
+// Sizing mirrors the city and airport dots in globeNebula.js.
+const BASE_CSS_PX = 2.6; // Largest single city dot.
+const CLUSTER_MAX_CSS_PX = 5.2;
+const MIN_CSS_PX = 1.2;
+const ZOOM_REF_ALTITUDE = 1.85;
+const DOT_OPACITY = 0.96;
+const CORE_COLOR = [1, 246 / 255, 214 / 255];
 
 // Camera altitude (in globe radii) that switches between grouped and spread dots.
 export const SPREAD_BELOW_ALTITUDE = 1.2;
 export const GROUP_ABOVE_ALTITUDE = 1.35;
 
 // Grouped dots closer than this many degrees collapse into one.
-const GROUP_RADIUS_DEG = 2.5;
+const GROUP_RADIUS_DEG = { far: 4, mid: 2 };
 // Spacing of spread dots that share a coordinate, in CSS pixels.
-const SPREAD_SPACING_PX = 10;
+const SPREAD_SPACING_PX = 5;
 
 const DOT_ALTITUDE = 0.004; // Same lift as the existing city dots.
 const RENDER_ORDER = 4.5; // Above city dots (3-4), below the self dot (5).
+
+type Band = "far" | "mid" | "spread";
+const BAND_ALTITUDE: Record<Band, number> = { far: 1.85, mid: 1.45, spread: 0.85 };
+
+function dotSize(count: number, band: Band): number {
+  const px =
+    count > 1 ? Math.min(CLUSTER_MAX_CSS_PX, BASE_CSS_PX + Math.min(2.4, Math.log2(count) * 0.55)) : BASE_CSS_PX;
+  const zoom = Math.max(0.08, Math.min(1.15, BAND_ALTITUDE[band] / ZOOM_REF_ALTITUDE));
+  return Math.max(MIN_CSS_PX, px * zoom);
+}
+
+function nextBand(current: Band, altitude: number): Band {
+  const spread = current === "spread" ? altitude < GROUP_ABOVE_ALTITUDE : altitude <= SPREAD_BELOW_ALTITUDE;
+  if (spread) return "spread";
+  return altitude >= (current === "far" ? 1.75 : 1.85) ? "far" : "mid";
+}
 
 type Vec3 = { x: number; y: number; z: number };
 type Attr = { array: Float32Array; needsUpdate: boolean };
@@ -72,7 +91,8 @@ export type DummyLayerContext = {
 
 export type DummyDotsLayer = { setDots(dots: DummyActivityDot[]): void; dispose(): void };
 
-type Placed = { pos: Vec3; dx: number; dy: number };
+type Placed = { pos: Vec3; dx: number; dy: number; size: number };
+type Stack = { pos: Vec3; count: number };
 
 function hexToRgb(hex: string): [number, number, number] {
   const value = parseInt(hex.replace("#", ""), 16);
@@ -85,32 +105,31 @@ function createMaterial(ctors: DummyLayerContext["ctors"], uniforms: Shader["uni
   material.depthTest = true;
   material.depthWrite = false;
   material.sizeAttenuation = false;
-  material.blending = 1; // Normal blending, so overlaps never add up to white.
+  material.blending = 2; // Additive, like the city dots.
   material.toneMapped = false;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = `
-      attribute vec2 spread;
-      uniform float uPointSize;
+      attribute vec3 dotLayout; // x, y: spread offset; z: size (CSS px)
       uniform float uRatio;
       uniform vec2 uViewport;
       void main() {
         vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        clip.xy += spread * uRatio * 2.0 / uViewport * clip.w;
-        // Same horizon test the self dot uses.
-        bool facing = dot(cameraPosition, position) > dot(position, position);
-        gl_Position = facing ? clip : vec4(2.0, 2.0, 2.0, 1.0);
-        gl_PointSize = uPointSize;
+        clip.xy += dotLayout.xy * uRatio * 2.0 / uViewport * clip.w;
+        gl_Position = clip;
+        gl_PointSize = dotLayout.z * uRatio;
       }`;
+    // Same radial gradient stops as the city dot texture.
     shader.fragmentShader = `
       uniform vec3 uColor;
-      uniform float uPointSize;
-      uniform float uRadius;
+      uniform vec3 uCore;
+      uniform float uOpacity;
       void main() {
-        float dist = length(gl_PointCoord - 0.5) * uPointSize;
-        float alpha = clamp(uRadius - dist + 0.5, 0.0, 1.0);
+        float t = length(gl_PointCoord - 0.5) / (30.0 / 64.0);
+        float alpha = (1.0 - clamp((t - 0.86) / 0.11, 0.0, 1.0)) * uOpacity;
         if (alpha <= 0.0) discard;
-        gl_FragColor = vec4(uColor, alpha);
+        vec3 color = mix(uCore, uColor, clamp((t - 0.28) / 0.14, 0.0, 1.0));
+        gl_FragColor = vec4(color, alpha);
       }`;
   };
   material.customProgramCacheKey = () => "ilc-dummy-activity-dots";
@@ -132,14 +151,26 @@ function spreadOffset(index: number, count: number): [number, number] {
   return [Math.cos(angle) * radius, Math.sin(angle) * radius];
 }
 
+function groupStacks(stacks: Stack[], band: "far" | "mid", r2: number): Placed[] {
+  // Distances in 3D space, so the ±180° seam needs no special case.
+  const minCos = Math.cos((GROUP_RADIUS_DEG[band] * Math.PI) / 180);
+  const groups: Stack[] = [];
+  for (const { pos, count } of stacks.slice().sort((a, b) => b.count - a.count)) {
+    const near = groups.find(({ pos: o }) => (pos.x * o.x + pos.y * o.y + pos.z * o.z) / r2 > minCos);
+    if (near) near.count += count;
+    else groups.push({ pos, count });
+  }
+  return groups.map(({ pos, count }) => ({ pos, dx: 0, dy: 0, size: dotSize(count, band) }));
+}
+
 export function createDummyDotsLayer(context: DummyLayerContext): DummyDotsLayer {
   const { globe, ctors, wake } = context;
   const scene = globe.scene();
   const radius = globe.getGlobeRadius();
   const uniforms = {
     uColor: { value: hexToRgb(DUMMY_DOT_COLOR) },
-    uPointSize: { value: 1 },
-    uRadius: { value: 1 },
+    uCore: { value: CORE_COLOR },
+    uOpacity: { value: DOT_OPACITY },
     uRatio: { value: 1 },
     uViewport: { value: [1, 1] }
   };
@@ -151,50 +182,45 @@ export function createDummyDotsLayer(context: DummyLayerContext): DummyDotsLayer
   points.visible = false;
   points.userData = { dummyDots: true, count: 0, spread: false };
 
-  let grouped: Placed[] = [];
-  let spread: Placed[] = [];
+  let layouts: Record<Band, Placed[]> = { far: [], mid: [], spread: [] };
   let capacity = 0;
-  let isSpread = false;
+  let band: Band = "far";
   let dirty = true;
 
   function fill() {
-    const list = isSpread ? spread : grouped;
+    const list = layouts[band];
     if (list.length > capacity) {
       capacity = list.length;
       points.geometry.dispose();
       points.geometry = new ctors.BufferGeometry();
       points.geometry.setAttribute("position", new ctors.Attribute(new Float32Array(capacity * 3), 3));
-      points.geometry.setAttribute("spread", new ctors.Attribute(new Float32Array(capacity * 2), 2));
+      points.geometry.setAttribute("dotLayout", new ctors.Attribute(new Float32Array(capacity * 3), 3));
     }
     const position = points.geometry.getAttribute("position");
-    const offset = points.geometry.getAttribute("spread");
-    if (position && offset) {
-      list.forEach(({ pos, dx, dy }, i) => {
+    const data = points.geometry.getAttribute("dotLayout");
+    if (position && data) {
+      list.forEach(({ pos, dx, dy, size }, i) => {
         position.array.set([pos.x, pos.y, pos.z], i * 3);
-        offset.array.set([dx, dy], i * 2);
+        data.array.set([dx, dy, size], i * 3);
       });
       position.needsUpdate = true;
-      offset.needsUpdate = true;
+      data.needsUpdate = true;
     }
     points.geometry.setDrawRange(0, list.length);
     points.visible = list.length > 0;
     points.userData.count = list.length;
-    points.userData.spread = isSpread;
+    points.userData.spread = band === "spread";
     dirty = false;
   }
 
   function update() {
     const renderer = globe.renderer();
-    const ratio = renderer.getPixelRatio() > 0 ? renderer.getPixelRatio() : 1;
-    uniforms.uRatio.value = ratio;
-    uniforms.uRadius.value = (DUMMY_DOT_CSS_PX / 2) * ratio;
-    uniforms.uPointSize.value = (DUMMY_DOT_CSS_PX + EDGE_PAD_CSS_PX * 2) * ratio;
+    uniforms.uRatio.value = renderer.getPixelRatio() > 0 ? renderer.getPixelRatio() : 1;
     uniforms.uViewport.value = [renderer.domElement.width || 1, renderer.domElement.height || 1];
 
-    const altitude = globe.camera().position.length() / radius - 1;
-    const next = isSpread ? altitude < GROUP_ABOVE_ALTITUDE : altitude <= SPREAD_BELOW_ALTITUDE;
-    if (next !== isSpread || dirty) {
-      isSpread = next;
+    const next = nextBand(band, globe.camera().position.length() / radius - 1);
+    if (next !== band || dirty) {
+      band = next;
       fill();
     }
   }
@@ -209,7 +235,7 @@ export function createDummyDotsLayer(context: DummyLayerContext): DummyDotsLayer
 
   return {
     setDots(dots) {
-      const stacks = new Map<string, { pos: Vec3; count: number }>();
+      const stacks = new Map<string, Stack>();
       for (const dot of dots) {
         const key = `${dot.lat},${dot.lng}`;
         const stack = stacks.get(key);
@@ -217,25 +243,17 @@ export function createDummyDotsLayer(context: DummyLayerContext): DummyDotsLayer
         else stacks.set(key, { pos: globe.getCoords(dot.lat, dot.lng, DOT_ALTITUDE), count: 1 });
       }
       const list = Array.from(stacks.values());
-
-      // Distances in 3D space, so the ±180° seam needs no special case.
-      const minCos = Math.cos((GROUP_RADIUS_DEG * Math.PI) / 180);
       const r2 = (radius * (1 + DOT_ALTITUDE)) ** 2;
-      grouped = [];
-      for (const { pos } of list.slice().sort((a, b) => b.count - a.count)) {
-        const near = grouped.some(
-          ({ pos: other }) => (pos.x * other.x + pos.y * other.y + pos.z * other.z) / r2 > minCos
-        );
-        if (!near) grouped.push({ pos, dx: 0, dy: 0 });
-      }
 
-      spread = [];
+      const spread: Placed[] = [];
+      const size = dotSize(1, "spread");
       for (const { pos, count } of list) {
         for (let i = 0; i < count; i++) {
           const [dx, dy] = spreadOffset(i, count);
-          spread.push({ pos, dx, dy });
+          spread.push({ pos, dx, dy, size });
         }
       }
+      layouts = { far: groupStacks(list, "far", r2), mid: groupStacks(list, "mid", r2), spread };
       dirty = true;
       update();
       wake();
