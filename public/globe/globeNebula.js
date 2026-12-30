@@ -48,7 +48,7 @@
   var MICROSTATE_CODES = { SG: true, MT: true, MC: true, VA: true };
   var GLOBE_TAP_DRAG_PX = 6;
   var GLOBE_SINGLE_TAP_MS = 300;
-  var RHYTHM_TAP_PAD_PX = 8;
+  var RHYTHM_TAP_RADIUS_PX = 20; // 40px wide touch target, larger than the dot itself.
   var MIN_CAMERA_DISTANCE_RATIO = 1.58;
   var MAX_CAMERA_DISTANCE_RATIO = 100;
   var DETAIL_BORDER_LOAD_RATIO = 2.28;
@@ -416,6 +416,13 @@
     var detailBorderLines = null;
     var detailBorderMaterial = null;
     var detailBordersVisible = false;
+    var polygonRoots = [];
+    var polygonBatch = null;
+    var polygonBatchCheckUntil = 0;
+    var polygonBatchKey = "";
+    var hoverResumeTimer = null;
+    var detailPreloadTimer = null;
+    var presenceScaleApplied = 0;
     var polygonCodes = {};
     var lastTap = false;
     var pointerStart = null;
@@ -666,7 +673,6 @@
         globe.polygonsData(nextPolygons);
       }
       markPolygonOrder();
-      applyDetailBorderVisibility();
     }
 
     function globeRadiusValue() {
@@ -739,24 +745,154 @@
       }, durationMs);
     }
 
+    function noRaycast() {}
+
     function markPolygonOrder() {
       if (!globe || typeof globe.scene !== "function") return;
+      // three-globe builds polygons on a later tick, so keep checking briefly.
+      polygonBatchCheckUntil = Date.now() + 1500;
+      collectPolygons();
+      syncPolygonBatch();
+      wakeRenderer(600);
+    }
+
+    function collectPolygons() {
+      polygonRoots = [];
       globe.scene().traverse(function (obj) {
-        if (!obj) return;
-        var polygonRoot = obj.__globeObjType === "polygon" ? obj : (obj.parent && obj.parent.__globeObjType === "polygon" ? obj.parent : null);
-        if (!polygonRoot) return;
-        polygonRoot.renderOrder = 2;
+        if (!obj || obj.__globeObjType !== "polygon") return;
+        polygonRoots.push(obj);
         obj.renderOrder = 2;
-        var materials = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
-        for (var mi = 0; mi < materials.length; mi++) {
-          var material = materials[mi];
-          if (!material) continue;
-          material.depthWrite = false;
-          material.depthTest = true;
-          material.needsUpdate = true;
+        for (var c = 0; c < obj.children.length; c++) {
+          var child = obj.children[c];
+          child.renderOrder = 2;
+          // The filled shape already covers clicks inside each country.
+          if (child.isLineSegments) child.raycast = noRaycast;
+          var materials = child.material ? (Array.isArray(child.material) ? child.material : [child.material]) : [];
+          for (var mi = 0; mi < materials.length; mi++) {
+            var material = materials[mi];
+            if (!material) continue;
+            material.depthWrite = false;
+            material.depthTest = true;
+            material.forceSinglePass = true;
+          }
         }
       });
+    }
+
+    function capGroup(geometry) {
+      var groups = geometry && geometry.groups;
+      if (!groups) return null;
+      for (var i = 0; i < groups.length; i++) if (groups[i].materialIndex === 1) return groups[i];
+      return null;
+    }
+
+    function polygonParts(root) {
+      var mesh = root.children[0];
+      var stroke = root.children[1];
+      if (!mesh || !stroke || !Array.isArray(mesh.material) || !mesh.material[1] || !stroke.material) return null;
+      if (!mesh.geometry || !mesh.geometry.index || !capGroup(mesh.geometry)) return null;
+      if (!stroke.geometry || !stroke.geometry.getAttribute("position")) return null;
+      return { mesh: mesh, stroke: stroke };
+    }
+
+    function isPlainPolygon(root) {
+      var code = countryCodeOf(root.__data && root.__data.data);
+      return !isMicroCode(code) && Math.abs(root.children[0].material[1].opacity - 0.02) < 0.001;
+    }
+
+    function mergedGeometry(Ctor, Attribute, list, pick) {
+      var total = 0;
+      var i;
+      for (i = 0; i < list.length; i++) total += pick(list[i]).count;
+      var out = new Float32Array(total * 3);
+      var o = 0;
+      for (i = 0; i < list.length; i++) {
+        var obj = list[i];
+        var range = pick(obj);
+        var src = obj.geometry.getAttribute("position").array;
+        var index = obj.geometry.index ? obj.geometry.index.array : null;
+        var s = obj.scale.x;
+        for (var k = range.start; k < range.start + range.count; k++) {
+          var v = (index ? index[k] : k) * 3;
+          out[o++] = src[v] * s;
+          out[o++] = src[v + 1] * s;
+          out[o++] = src[v + 2] * s;
+        }
+      }
+      var geometry = new Ctor();
+      geometry.setAttribute("position", new Attribute(out, 3));
+      return geometry;
+    }
+
+    function setBatchObject(slot, sample, list, pick) {
+      var Ctor = bufferGeometryCtor(sample.geometry);
+      var Attribute = sample.geometry.getAttribute("position").constructor;
+      var geometry = mergedGeometry(Ctor, Attribute, list, pick);
+      var source = Array.isArray(sample.material) ? sample.material[1] : sample.material;
+      var obj = polygonBatch[slot];
+      if (!obj) {
+        var material = source.clone();
+        material.visible = true;
+        material.forceSinglePass = true;
+        obj = new sample.constructor(geometry, material);
+        obj.renderOrder = 2;
+        obj.frustumCulled = false;
+        obj.raycast = noRaycast;
+        globe.scene().add(obj);
+        polygonBatch[slot] = obj;
+      } else {
+        obj.geometry.dispose();
+        obj.geometry = geometry;
+      }
+      obj.material.color.copy(source.color);
+      obj.material.opacity = source.opacity;
+    }
+
+    // Draws the unselected countries as one shape and one outline instead of
+    // hundreds of separate objects. The originals stay in place for clicks.
+    function syncPolygonBatch() {
+      if (!globe) return;
+      var plain = [];
+      var key = polygonRoots.length + ":";
+      for (var i = 0; i < polygonRoots.length; i++) {
+        var root = polygonRoots[i];
+        var parts = polygonParts(root);
+        if (!parts) continue;
+        var batched = isPlainPolygon(root);
+        parts.mesh.material[0].visible = parts.mesh.material[0].opacity > 0;
+        parts.mesh.material[1].visible = !batched;
+        parts.stroke.material.visible = !batched;
+        if (batched) plain.push(parts);
+        else key += i + ",";
+      }
+      if (plain.length) key += "|" + plain.length + "|" + plain[0].mesh.geometry.id + "|" + plain[0].mesh.scale.x;
+      if (key !== polygonBatchKey) {
+        polygonBatchKey = key;
+        if (!polygonBatch) polygonBatch = { caps: null, strokes: null };
+        if (plain.length) {
+          var meshes = plain.map(function (p) { return p.mesh; });
+          var strokes = plain.map(function (p) { return p.stroke; });
+          setBatchObject("caps", meshes[0], meshes, function (m) { return capGroup(m.geometry); });
+          setBatchObject("strokes", strokes[0], strokes, function (m) {
+            return { start: 0, count: m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute("position").count };
+          });
+        }
+        if (polygonBatch.caps) polygonBatch.caps.visible = plain.length > 0;
+        polygonBatch.empty = !plain.length;
+      }
       applyDetailBorderVisibility();
+    }
+
+    function disposePolygonBatch() {
+      if (!polygonBatch) return;
+      [polygonBatch.caps, polygonBatch.strokes].forEach(function (obj) {
+        if (!obj) return;
+        if (globe) globe.scene().remove(obj);
+        obj.geometry.dispose();
+        obj.material.dispose();
+      });
+      polygonBatch = null;
+      polygonRoots = [];
     }
 
     function detailLineCtors() {
@@ -890,19 +1026,15 @@
 
     function applyDetailBorderVisibility() {
       if (detailBorderLines) detailBorderLines.visible = !!detailBordersVisible;
-      if (!globe || typeof globe.scene !== "function") return;
-      globe.scene().traverse(function (obj) {
-        if (!obj || !(obj.isLineSegments || obj.type === "LineSegments")) return;
-        if (obj === detailBorderLines) return;
-        var parent = obj.parent;
-        if (!parent || parent.__globeObjType !== "polygon") return;
-        if (!detailBordersVisible) {
-          obj.visible = true;
-          return;
-        }
-        var code = countryCodeOf(parent.__data);
-        obj.visible = isMicroCode(code);
-      });
+      if (polygonBatch && polygonBatch.strokes) {
+        polygonBatch.strokes.visible = !detailBordersVisible && !polygonBatch.empty;
+      }
+      for (var i = 0; i < polygonRoots.length; i++) {
+        var root = polygonRoots[i];
+        var stroke = root.children[1];
+        if (!stroke || !stroke.isLineSegments) continue;
+        stroke.visible = !detailBordersVisible || isMicroCode(countryCodeOf(root.__data && root.__data.data));
+      }
     }
 
     function syncDetailBorders(pov) {
@@ -926,8 +1058,8 @@
       }
       if (nextVisible !== detailBordersVisible) {
         detailBordersVisible = nextVisible;
+        applyDetailBorderVisibility();
       }
-      applyDetailBorderVisibility();
     }
 
     function loadDetailBorders() {
@@ -1157,8 +1289,7 @@
 
     function presencePointSize() {
       var band = rhythmClusterBand || clusterBandForAltitude(globe && globe.pointOfView ? (globe.pointOfView() || {}).altitude : FOCUS_ALTITUDE);
-      var px = rhythmPixelSize(1, 1) * rhythmBandZoom(band);
-      return Math.max(1.2, px) * rhythmPixelRatio();
+      return rhythmBandSize(1, 1, band, 1) * rhythmPixelRatio();
     }
 
     function ensurePresenceMaterials() {
@@ -1266,7 +1397,6 @@
       if (destroyed || !sceneRevealed || !globe || typeof globe.getCoords !== "function") return;
       try {
         if (!ensurePresencePoints()) return;
-        if (globe.customLayerData) globe.customLayerData([]);
         var selfDots = [];
         var otherDots = [];
         for (var i = 0; i < presenceDots.length; i++) {
@@ -1275,7 +1405,8 @@
           if (dot.hasSelf) selfDots.push(dot);
           else otherDots.push(dot);
         }
-        fillPresencePoints(presenceOtherPoints, otherDots, presencePointSize());
+        presenceScaleApplied = presencePointSize();
+        fillPresencePoints(presenceOtherPoints, otherDots, presenceScaleApplied);
         fillPresencePoints(presenceSelfPoints, selfDots, selfPresencePointSize());
         presenceSelfPoints.visible = false;
         selfDotLocation = selfDots.length ? { lat: selfDots[0].lat, lng: selfDots[0].lng } : null;
@@ -1393,7 +1524,9 @@
     }
 
     function setPresenceDots(dots) {
-      presenceDots = Array.isArray(dots) ? dots.slice() : [];
+      var nextDots = Array.isArray(dots) ? dots.slice() : [];
+      if (sceneRevealed && presenceSelfPoints && JSON.stringify(nextDots) === JSON.stringify(presenceDots)) return;
+      presenceDots = nextDots;
       if (!sceneRevealed && !hasUserInteracted) {
         for (var s = 0; s < presenceDots.length; s++) {
           if (presenceDots[s] && presenceDots[s].hasSelf && typeof presenceDots[s].lat === "number" && typeof presenceDots[s].lng === "number") {
@@ -1405,7 +1538,7 @@
       }
       renderPresenceDots();
       if (!sceneRevealed) return;
-      renderInternetNodes();
+      if (!rhythmLayerReady) renderInternetNodes();
       ensureNightLayer();
       wakeRenderer(1400);
     }
@@ -1562,8 +1695,11 @@
       var material = earth.material;
       smoothOceanTexture(material);
       if (globe.renderer && globe.renderer() && globe.renderer().capabilities && material.map) {
-        material.map.anisotropy = globe.renderer().capabilities.getMaxAnisotropy();
-        material.map.needsUpdate = true;
+        var anisotropy = globe.renderer().capabilities.getMaxAnisotropy();
+        if (material.map.anisotropy !== anisotropy) {
+          material.map.anisotropy = anisotropy;
+          material.map.needsUpdate = true;
+        }
       }
       if (nightMesh) return;
       var sunValue = new earth.position.constructor(1, 0, 0);
@@ -1850,7 +1986,7 @@
       return ratio > 0 ? ratio : 1;
     }
 
-    function fillRhythmPoints(ctors, points, items, altitude, zoom) {
+    function fillRhythmPoints(ctors, points, items, altitude, band) {
       var count = items.length;
       var capacity = Math.max(count, points.userData.capacity || 0, 1);
       var geometry = points.geometry;
@@ -1873,8 +2009,7 @@
         var item = items[i];
         var pos = globe.getCoords(item.node.lat, item.node.lng, altitude);
         positions.setXYZ(i, pos.x, pos.y, pos.z);
-        var px = rhythmPixelSize(item.weight, item.count) * zoom * (item.tierScale || 1);
-        sizes.setX(i, Math.max(1.2, px) * ratio);
+        sizes.setX(i, rhythmBandSize(item.weight, item.count, band, item.tierScale) * ratio);
       }
       positions.needsUpdate = true;
       sizes.needsUpdate = true;
@@ -1960,10 +2095,15 @@
       }
     }
 
-    function rhythmBandZoom(band) {
-      if (band === "near") return rhythmScaleForAltitude(0.85);
-      if (band === "mid") return rhythmScaleForAltitude(1.45);
-      return rhythmScaleForAltitude(FOCUS_ALTITUDE);
+    // Dot size in CSS px. Single dots grow as the camera gets closer.
+    function rhythmBandSize(weight, count, band, tierScale) {
+      if (band !== "near" && band !== "mid") return Math.max(1.2, rhythmPixelSize(weight, count) * (tierScale || 1));
+      var w = Math.max(1, Math.min(3, Number(weight) || 1));
+      var n = Math.max(1, Number(count) || 1);
+      if (band === "near") return 3 + (w - 1) * 0.5;
+      var px = 2.4 + (w - 1) * 0.4;
+      if (n > 1) px = Math.min(RHYTHM_CLUSTER_PIXEL_MAX, px + Math.min(2, Math.log(n) / Math.LN2 * 0.5));
+      return px;
     }
 
     function syncRhythmVisibility(pov) {
@@ -2028,7 +2168,6 @@
       var bands = ["far", "mid", "near"];
       for (var b = 0; b < bands.length; b++) {
         var band = bands[b];
-        var zoom = rhythmBandZoom(band);
         var cityBuckets = bucketRhythmClusters(rhythmClusterSets.city[band] || [], date);
         var microBuckets = bucketRhythmClusters(rhythmClusterSets.micro[band] || [], date);
         for (var i = 0; i < internetMeshes.length; i++) {
@@ -2037,14 +2176,13 @@
           var tier = mesh.userData.tier;
           var items = mesh.userData.micro ? microBuckets[tier] : cityBuckets[tier];
           mesh.material = rhythmMaterials[tier];
-          fillRhythmPoints(ctors, mesh, items || [], mesh.userData.micro ? MICRO_ALTITUDE : INTERNET_ALTITUDE, zoom);
+          fillRhythmPoints(ctors, mesh, items || [], mesh.userData.micro ? MICRO_ALTITUDE : INTERNET_ALTITUDE, band);
           mesh.userData.count = (items || []).length;
         }
       }
       if (!airportClusterSets) prepareRhythmData();
       for (b = 0; b < bands.length; b++) {
         var airportBand = bands[b];
-        var airportZoom = rhythmBandZoom(airportBand);
         var airportBuckets = bucketRhythmClusters((airportClusterSets && airportClusterSets[airportBand]) || [], date);
         for (i = 0; i < airportMeshes.length; i++) {
           var airportMesh = airportMeshes[i];
@@ -2052,26 +2190,16 @@
           var airportTier = airportMesh.userData.tier;
           var airportItems = airportBuckets[airportTier] || [];
           airportMesh.material = rhythmMaterials[airportTier];
-          fillRhythmPoints(ctors, airportMesh, airportItems, INTERNET_ALTITUDE, airportZoom);
+          fillRhythmPoints(ctors, airportMesh, airportItems, INTERNET_ALTITUDE, airportBand);
           airportMesh.userData.count = airportItems.length;
         }
       }
       syncRhythmVisibility();
     }
 
-    function rhythmScaleForAltitude(altitude) {
-      var alt = typeof altitude === "number" ? altitude : FOCUS_ALTITUDE;
-      var ref = RHYTHM_ZOOM_REF;
-      return Math.max(0.08, Math.min(1.15, Math.max(0.02, alt) / ref));
-    }
-
-    function syncPresenceScale(pov) {
+    function syncPresenceScale() {
       if (!globe || typeof globe.scene !== "function") return;
-      var altitude = pov && typeof pov.altitude === "number" ? pov.altitude : null;
-      if (altitude == null) {
-        var current = globe.pointOfView();
-        altitude = current && typeof current.altitude === "number" ? current.altitude : FOCUS_ALTITUDE;
-      }
+      if (presenceScaleApplied && presenceScaleApplied === presencePointSize()) return;
       renderPresenceDots();
     }
 
@@ -2283,7 +2411,6 @@
       var tapX = clientX - rect.left;
       var tapY = clientY - rect.top;
       var pack = visibleTapClusters();
-      var zoom = rhythmBandZoom(pack.band);
       var buckets = bucketRhythmClusters(pack.clusters, new Date());
       var tiers = ["active", "transition", "quiet"];
       var best = null;
@@ -2301,9 +2428,7 @@
           var dx = screen.x - tapX;
           var dy = screen.y - tapY;
           var dist = Math.sqrt(dx * dx + dy * dy);
-          var css = Math.max(1.2, rhythmPixelSize(item.weight, item.count) * zoom * (item.tierScale || 1));
-          var hit = css / 2 + RHYTHM_TAP_PAD_PX;
-          if (dist <= hit && dist < bestDist) {
+          if (dist <= RHYTHM_TAP_RADIUS_PX && dist < bestDist) {
             best = node;
             bestDist = dist;
           }
@@ -2761,6 +2886,13 @@
         return;
       }
       sceneRevealed = true;
+      // Prepare detailed borders ahead of time so the first zoom-in doesn't stall.
+      if (!isCoarsePointer()) {
+        detailPreloadTimer = setTimeout(function () {
+          detailPreloadTimer = null;
+          loadDetailBorders();
+        }, 2500);
+      }
       revealRaf = global.requestAnimationFrame(function () {
         revealRaf = 0;
         showScene();
@@ -2921,7 +3053,48 @@
       var pendingY = 0;
       var twistAngle = null;
       var flight = null;
+      var zoomTarget = 0;
+      var zoomDir = new Vec3();
+      var zoomClock = 0;
       var orbitUpdate = controls.update;
+
+      // Eases wheel notches over a few frames, moving toward the cursor like OrbitControls.
+      function zoomBy(event) {
+        var delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1);
+        if (event.ctrlKey) delta *= 10;
+        if (!delta) return;
+        delta = Math.max(-300, Math.min(300, delta));
+        var dist = camera.position.length();
+        var radius = globeRadiusValue();
+        if (!zoomTarget) {
+          // Setting the current view cancels any camera flight in progress.
+          globe.pointOfView(globe.pointOfView(), 0);
+          zoomTarget = dist;
+          zoomClock = performance.now();
+        }
+        var speed = Math.sqrt(Math.max(0.01, zoomTarget / radius - 1)) * 0.5;
+        zoomTarget = clampDistanceRatio((zoomTarget * Math.pow(0.95, -speed * delta * 0.01)) / radius) * radius;
+        var rect = controls.domElement.getBoundingClientRect();
+        zoomDir.set(
+          ((event.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+          -((event.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1,
+          1
+        ).unproject(camera).sub(camera.position).normalize();
+      }
+
+      function stepZoom() {
+        if (!zoomTarget) return;
+        var now = performance.now();
+        var dt = Math.max(4, Math.min(64, now - zoomClock));
+        zoomClock = now;
+        var dist = camera.position.length();
+        var remaining = zoomTarget - dist;
+        var done = Math.abs(remaining) < 0.05;
+        var step = done ? remaining : remaining * (1 - Math.exp(-dt / 70));
+        camera.position.addScaledVector(zoomDir, -step);
+        camera.position.setLength(dist + step);
+        if (done) zoomTarget = 0;
+      }
 
       function orthogonalize() {
         view.copy(camera.position).normalize();
@@ -3016,6 +3189,7 @@
       }
 
       function update(deltaTime) {
+        stepZoom();
         followView();
         if (pendingX || pendingY) {
           var stepX = pendingX * controls.dampingFactor;
@@ -3099,6 +3273,7 @@
         pendingX = 0;
         pendingY = 0;
         twistAngle = null;
+        zoomTarget = 0;
       }
 
       orthogonalize();
@@ -3112,7 +3287,9 @@
 
       return {
         stop: stop,
+        zoomBy: zoomBy,
         fly: function (resetNorth, duration) {
+          zoomTarget = 0;
           pendingX = 0;
           pendingY = 0;
           followView();
@@ -3268,6 +3445,7 @@
         return;
       }
       markUserInteracted();
+      resumeHover();
       pointerStart = pointerPos(event);
       lastTap = false;
       pinTapHandled = false;
@@ -3319,8 +3497,26 @@
       wakeRenderer(1400);
     }
 
-    function onGlobeWheel() {
+    function resumeHover() {
+      if (hoverResumeTimer) clearTimeout(hoverResumeTimer);
+      hoverResumeTimer = null;
+      if (!destroyed && globe && !globe.enablePointerInteraction()) {
+        globe.enablePointerInteraction(true);
+        wakeRenderer(300);
+      }
+    }
+
+    function onGlobeWheel(event) {
       markUserInteracted();
+      if (globe && freeRotate && event.target === globe.controls().domElement) {
+        event.preventDefault();
+        event.stopPropagation();
+        freeRotate.zoomBy(event);
+        // Skip hover hit-testing while the camera is moving.
+        if (globe.enablePointerInteraction()) globe.enablePointerInteraction(false);
+        if (hoverResumeTimer) clearTimeout(hoverResumeTimer);
+        hoverResumeTimer = setTimeout(resumeHover, 200);
+      }
       wakeRenderer(1400);
       dismissCityLabel();
     }
@@ -3339,7 +3535,7 @@
       container.addEventListener("pointermove", onPointerMove, true);
       container.addEventListener("pointerup", onPointerUp, true);
       container.addEventListener("pointercancel", onPointerUp, true);
-      ui.stage.addEventListener("wheel", onGlobeWheel, { passive: true });
+      ui.stage.addEventListener("wheel", onGlobeWheel, { passive: false, capture: true });
     }
 
     function unbindUi() {
@@ -3352,7 +3548,9 @@
       global.removeEventListener("pointerup", onModeDragEnd);
       global.removeEventListener("pointercancel", onModeDragEnd);
       if (ui.recoverBtn) ui.recoverBtn.removeEventListener("click", onRecoverClick);
-      ui.stage.removeEventListener("wheel", onGlobeWheel);
+      ui.stage.removeEventListener("wheel", onGlobeWheel, { capture: true });
+      if (hoverResumeTimer) clearTimeout(hoverResumeTimer);
+      if (detailPreloadTimer) clearTimeout(detailPreloadTimer);
       container.removeEventListener("pointerdown", onPointerDown, true);
       container.removeEventListener("pointermove", onPointerMove, true);
       container.removeEventListener("pointerup", onPointerUp, true);
@@ -3422,6 +3620,17 @@
         controls.update();
         freeRotate = createFreeRotate(controls);
       }
+      var scene = globe.scene();
+      var previousBeforeRender = scene.onBeforeRender;
+      scene.onBeforeRender = function () {
+        if (previousBeforeRender) previousBeforeRender.apply(this, arguments);
+        if (destroyed || !polygonBatchCheckUntil) return;
+        if (Date.now() > polygonBatchCheckUntil && (polygonRoots.length || !features.length || Date.now() > polygonBatchCheckUntil + 8000)) {
+          polygonBatchCheckUntil = 0;
+        }
+        collectPolygons();
+        syncPolygonBatch();
+      };
       globe.onZoom(function (pov) {
         clampCameraDistance();
         syncMicroOutlineVisibility(pov);
@@ -3599,6 +3808,7 @@
         }
         abortDetailBorderLoad();
         disposeDetailBorders(true);
+        disposePolygonBatch();
         cancelRevealWork();
         unbindContextCanvas();
         clearRhythmLayer();

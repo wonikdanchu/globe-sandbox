@@ -1,10 +1,7 @@
 import { DUMMY_DOT_COLOR, type DummyActivityDot, type DummySourceNode } from "./dummyActivityDots";
 
 // Sizing mirrors the city and airport dots in globeNebula.js.
-const BASE_CSS_PX = 2.6; // Largest single city dot.
 const CLUSTER_MAX_CSS_PX = 5.2;
-const MIN_CSS_PX = 1.2;
-const ZOOM_REF_ALTITUDE = 1.85;
 const DOT_OPACITY = 0.96;
 const CORE_COLOR = [1, 246 / 255, 214 / 255];
 
@@ -15,19 +12,20 @@ export const GROUP_ABOVE_ALTITUDE = 1.35;
 // Grouped dots closer than this many degrees collapse into one.
 const GROUP_RADIUS_DEG = { far: 4, mid: 2 };
 // Spacing of spread dots that share a coordinate, in CSS pixels.
-const SPREAD_SPACING_PX = 5;
+const SPREAD_SPACING_PX = 7;
 
 const DOT_ALTITUDE = 0.004; // Same lift as the existing city dots.
 const RENDER_ORDER = 4.5; // Above city dots (3-4), below the self dot (5).
 
 type Band = "far" | "mid" | "spread";
-const BAND_ALTITUDE: Record<Band, number> = { far: 1.85, mid: 1.45, spread: 0.85 };
+// Matches the largest single city dot in each zoom band.
+const BAND_CSS_PX: Record<Band, number> = { far: 2.6, mid: 3.2, spread: 4 };
 
 function dotSize(count: number, band: Band): number {
-  const px =
-    count > 1 ? Math.min(CLUSTER_MAX_CSS_PX, BASE_CSS_PX + Math.min(2.4, Math.log2(count) * 0.55)) : BASE_CSS_PX;
-  const zoom = Math.max(0.08, Math.min(1.15, BAND_ALTITUDE[band] / ZOOM_REF_ALTITUDE));
-  return Math.max(MIN_CSS_PX, px * zoom);
+  const base = BAND_CSS_PX[band];
+  if (count <= 1) return base;
+  const growth = band === "far" ? Math.min(2.4, Math.log2(count) * 0.55) : Math.min(2, Math.log2(count) * 0.5);
+  return Math.min(CLUSTER_MAX_CSS_PX, base + growth);
 }
 
 function nextBand(current: Band, altitude: number): Band {
