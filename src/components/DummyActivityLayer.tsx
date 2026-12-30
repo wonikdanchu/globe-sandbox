@@ -7,7 +7,7 @@ import type { ActivityType } from "@/lib/supabase/profile";
 
 export type DummyLayerHost = { getLayerContext?: () => DummyLayerContext | null };
 
-export default function DummyActivityLayer({ host, activity }: { host: DummyLayerHost; activity: ActivityType }) {
+export default function DummyActivityLayer({ host, activity }: { host: DummyLayerHost; activity: ActivityType | "hidden" }) {
   const [ready, setReady] = useState(false);
   const layerRef = useRef<{ layer: DummyDotsLayer; dots: DummyActivityDot[] } | null>(null);
 

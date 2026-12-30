@@ -335,7 +335,12 @@
         '<div class="ilc-globe-mode" data-ilc-mode="1" data-mode="cities" role="group" aria-label="지도 데이터">' +
           '<span class="ilc-globe-mode-thumb" aria-hidden="true"></span>' +
           '<button type="button" class="ilc-globe-mode-btn is-active" data-ilc-mode-cities="1" aria-pressed="true">도시</button>' +
-          '<button type="button" class="ilc-globe-mode-btn ilc-globe-mode-off" data-ilc-mode-off="1" aria-pressed="false" aria-label="도시·공항 숨기기" title="도시·공항 숨기기"></button>' +
+          '<button type="button" class="ilc-globe-mode-btn ilc-globe-mode-off" data-ilc-mode-off="1" aria-pressed="false" aria-label="도시·공항 숨기기" title="도시·공항 숨기기">' +
+            // Same eye-off icon as the "hide" option in ActivityMenu.tsx.
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<path d="M10 5.7A9.6 9.6 0 0 1 12 5.5c5.5 0 9 6.5 9 6.5a16 16 0 0 1-2.6 3.4M6.6 7.1A15.5 15.5 0 0 0 3 12s3.5 6.5 9 6.5a9 9 0 0 0 4.6-1.3M10 10a2.8 2.8 0 0 0 4 4M4 4l16 16"/>' +
+            "</svg>" +
+          "</button>" +
           '<button type="button" class="ilc-globe-mode-btn" data-ilc-mode-airports="1" aria-pressed="false">공항</button>' +
         "</div>" +
         '<div class="ilc-globe-recover" data-ilc-recover="1" hidden>' +

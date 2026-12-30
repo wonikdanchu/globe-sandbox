@@ -339,17 +339,16 @@
   color: var(--ilc-globe-text);
 }
 
-.ilc-globe-root .ilc-globe-mode-off::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.6;
+.ilc-globe-root .ilc-globe-mode-off {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ilc-globe-root .ilc-globe-mode-off svg {
+  display: block;
+  flex: none;
+  pointer-events: none;
 }
 
 .ilc-globe-root .ilc-globe-card-cities:empty {

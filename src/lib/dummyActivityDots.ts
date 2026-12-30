@@ -82,7 +82,8 @@ export function generateDummyDots(nodes: readonly DummySourceNode[], seedKey = d
 }
 
 /** Keeps dots matching the chosen activity. "none" and "custom" have no match, so every dot shows. */
-export function filterDummyDots(dots: DummyActivityDot[], activity: ActivityType): DummyActivityDot[] {
+export function filterDummyDots(dots: DummyActivityDot[], activity: ActivityType | "hidden"): DummyActivityDot[] {
+  if (activity === "hidden") return [];
   if (activity === "none" || activity === "custom") return dots;
   return dots.filter((dot) => dot.activity === activity);
 }

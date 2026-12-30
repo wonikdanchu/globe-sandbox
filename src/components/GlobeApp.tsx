@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useMapUsers, type MapLocation, type MapViewer } from "@/hooks/useMapUsers";
+import { ENABLE_DUMMY_DOTS } from "@/lib/dummyActivityDots";
 import type { MapUser } from "@/lib/supabase/mapUsers";
 import { formatLocation, formatMapUserLocation } from "@/lib/worldCountries";
 import AuthSheet from "./AuthSheet";
@@ -15,6 +16,9 @@ export default function GlobeApp() {
   const others = useMapUsers(viewer, location);
   const profile = viewer?.profile ?? null;
   const visible = !!viewer?.visible;
+  const [dotsHidden, setDotsHidden] = useState(false);
+  // Hiding only lasts while signed in, since guests have no menu to undo it.
+  if (dotsHidden && !profile) setDotsHidden(false);
 
   const users = useMemo<MapUser[]>(() => {
     const rest = profile ? others.filter((user) => user.handle !== profile.handle) : others;
@@ -36,7 +40,7 @@ export default function GlobeApp() {
   return (
     <>
       <GlobeHost
-        activity={profile?.activity ?? "none"}
+        activity={profile && dotsHidden ? "hidden" : (profile?.activity ?? "none")}
         mapUsers={labels}
         mapUserOpen={!!selected}
         onSelectMapUser={setAnchor}
@@ -45,7 +49,12 @@ export default function GlobeApp() {
       {anchor && selected && (
         <MapUserCard user={selected} anchor={anchor} locationName={formatMapUserLocation(selected)} onClose={close} />
       )}
-      <AuthSheet locationName={location ? formatLocation(location.countryCode, location.city) : ""} onViewerChange={setViewer} />
+      <AuthSheet
+        locationName={location ? formatLocation(location.countryCode, location.city) : ""}
+        dotsHidden={dotsHidden}
+        onDotsHiddenChange={ENABLE_DUMMY_DOTS ? setDotsHidden : undefined}
+        onViewerChange={setViewer}
+      />
     </>
   );
 }

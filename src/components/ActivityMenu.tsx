@@ -13,7 +13,7 @@ import {
 } from "@/lib/supabase/profile";
 import styles from "./AuthSheet.module.css";
 
-type IconName = ActivityType | "menu" | "save";
+type IconName = ActivityType | "menu" | "save" | "hide";
 
 const ICONS: Record<IconName, ReactNode> = {
   menu: <path d="M3 12h4l2.5-7 5 14 2.5-7h4" />,
@@ -39,7 +39,10 @@ const ICONS: Record<IconName, ReactNode> = {
   ),
   rest: <path d="M4.5 9.5h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM16.5 11h1.5a2.5 2.5 0 0 1 0 5h-1.7M8.5 3.5v2.5M12.5 3.5v2.5" />,
   custom: <path d="M15.5 4.5l4 4L9 19l-5 1 1-5zM13 7l4 4M13 20h7" />,
-  save: <path d="M5 12.5l4.5 4.5L19 7.5" />
+  save: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  hide: (
+    <path d="M10 5.7A9.6 9.6 0 0 1 12 5.5c5.5 0 9 6.5 9 6.5a16 16 0 0 1-2.6 3.4M6.6 7.1A15.5 15.5 0 0 0 3 12s3.5 6.5 9 6.5a9 9 0 0 0 4.6-1.3M10 10a2.8 2.8 0 0 0 4 4M4 4l16 16" />
+  )
 };
 
 export function ActivityIcon({ name, size }: { name: IconName; size: number }) {
@@ -76,7 +79,17 @@ const isolateEvents = {
   onDoubleClick: stop
 };
 
-export default function ActivityMenu({ profile, onSaved }: { profile: Profile; onSaved: (profile: Profile) => void }) {
+export default function ActivityMenu({
+  profile,
+  onSaved,
+  dotsHidden = false,
+  onDotsHiddenChange
+}: {
+  profile: Profile;
+  onSaved: (profile: Profile) => void;
+  dotsHidden?: boolean;
+  onDotsHiddenChange?: (hidden: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState<ActivityType | null>(null);
   const [error, setError] = useState("");
@@ -85,11 +98,13 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const hideRef = useRef<HTMLButtonElement | null>(null);
 
   const current = profile.activity;
-  const active = current !== "none";
+  const active = current !== "none" && !dotsHidden;
+  const checked = saving ?? (dotsHidden ? null : current);
   const savedCustom = current === "custom" ? (profile.activity_custom ?? "") : "";
-  const label = `현재 상황: ${savedCustom || ACTIVITY_LABELS[current]}`;
+  const label = `현재 상황: ${savedCustom || ACTIVITY_LABELS[current]}${dotsHidden ? " (지도 표시 숨김)" : ""}`;
   const draftText = draft.trim();
 
   function close() {
@@ -102,6 +117,7 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
     if (!open) return;
     (
       menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') ??
+      (hideRef.current?.getAttribute("aria-checked") === "true" ? hideRef.current : null) ??
       menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]')
     )?.focus({ preventScroll: true });
     const onKeyDown = (event: KeyboardEvent) => {
@@ -117,6 +133,7 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
       const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
       if (!items.length) return;
       if (inputRef.current) items.push(inputRef.current);
+      if (hideRef.current) items.push(hideRef.current);
       event.preventDefault();
       const index = items.indexOf(document.activeElement as HTMLElement);
       const step = event.key === "ArrowDown" ? 1 : -1;
@@ -153,9 +170,16 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
     if (draftText) void choose("custom", draftText);
   }
 
+  function hideDots() {
+    if (saving) return;
+    onDotsHiddenChange?.(true);
+    close();
+  }
+
   async function choose(type: ActivityType, custom = "") {
     if (saving) return;
     if (type === current && custom === savedCustom) {
+      onDotsHiddenChange?.(false);
       close();
       return;
     }
@@ -163,6 +187,7 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
     setError("");
     try {
       onSaved(await saveActivity(profile.id, type, custom));
+      onDotsHiddenChange?.(false);
       close();
     } catch (err) {
       setError(errorText(err, "현재 상황을 저장하지 못했어요."));
@@ -192,7 +217,7 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
                   key={type}
                   type="button"
                   role="menuitemradio"
-                  aria-checked={type === (saving ?? current)}
+                  aria-checked={type === checked}
                   aria-disabled={!!saving}
                   className={styles.menuItem}
                   onClick={() => void choose(type)}
@@ -204,7 +229,7 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
             </div>
             <form
               className={styles.customActivity}
-              data-active={(saving ?? current) === "custom"}
+              data-active={checked === "custom"}
               onSubmit={onSubmitCustom}
             >
               <ActivityIcon name="custom" size={18} />
@@ -236,6 +261,22 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
                 <ActivityIcon name="save" size={16} />
               </button>
             </form>
+            {onDotsHiddenChange && (
+              <div className={styles.menuFooter} role="menu" aria-label="지도 표시">
+                <button
+                  ref={hideRef}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={dotsHidden && !saving}
+                  aria-disabled={!!saving}
+                  className={styles.menuItem}
+                  onClick={hideDots}
+                >
+                  <ActivityIcon name="hide" size={18} />
+                  <span>지도에서 숨기기</span>
+                </button>
+              </div>
+            )}
             {error && (
               <p className={`${styles.error} ${styles.menuError}`} role="alert">
                 {error}
@@ -262,7 +303,7 @@ export default function ActivityMenu({ profile, onSaved }: { profile: Profile; o
             setOpen(true);
           }}
         >
-          <ActivityIcon name={active ? current : "menu"} size={20} />
+          <ActivityIcon name={dotsHidden ? "hide" : active ? current : "menu"} size={20} />
         </button>
       </div>
     </>

@@ -119,9 +119,13 @@ const isolateEvents = {
 
 export default function AuthSheet({
   locationName = "",
+  dotsHidden,
+  onDotsHiddenChange,
   onViewerChange
 }: {
   locationName?: string;
+  dotsHidden?: boolean;
+  onDotsHiddenChange?: (hidden: boolean) => void;
   onViewerChange?: (viewer: MapViewer) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -420,7 +424,15 @@ export default function AuthSheet({
 
   return (
     <div className={styles.root}>
-      {store.profile && <ActivityMenu key={store.profile.id} profile={store.profile} onSaved={store.setProfile} />}
+      {store.profile && (
+        <ActivityMenu
+          key={store.profile.id}
+          profile={store.profile}
+          onSaved={store.setProfile}
+          dotsHidden={dotsHidden}
+          onDotsHiddenChange={onDotsHiddenChange}
+        />
+      )}
       {store.profile && <DelayLetterButton key={`letter-${store.profile.id}`} />}
       <button
         ref={triggerRef}

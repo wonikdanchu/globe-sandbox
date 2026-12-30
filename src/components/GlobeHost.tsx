@@ -72,7 +72,7 @@ export default function GlobeHost({
   onSelectMapUser,
   onSelfLocation
 }: {
-  activity: ActivityType;
+  activity: ActivityType | "hidden";
   mapUsers: MapUserLabel[];
   mapUserOpen: boolean;
   onSelectMapUser: (anchor: MapUserAnchor | null) => void;

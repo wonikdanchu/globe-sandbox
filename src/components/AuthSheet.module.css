@@ -679,6 +679,12 @@
   color: inherit;
 }
 
+.menuFooter {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--auth-line);
+}
+
 .menuError {
   margin: 6px 10px;
   font-size: 12px;
