@@ -469,6 +469,9 @@
     var renderAwakeUntil = 0;
     var renderPointerActive = false;
     var renderLastPose = "";
+    var renderPaused = false;
+    var renderResuming = false;
+    var contextLost = false;
     var contextCanvas = null;
     var pinTexture = null;
     var presenceMaterials = null;
@@ -2244,8 +2247,10 @@
       var x = screen.x;
       if (x < half + pad) x = half + pad;
       if (x > width - half - pad) x = width - half - pad;
+      // Keep tall labels below the top edge; 10px is the gap set in CSS.
+      var y = Math.max(screen.y, (ui.city.offsetHeight || 0) + 10 + pad);
       ui.city.style.left = Math.round(x) + "px";
-      ui.city.style.top = Math.round(screen.y) + "px";
+      ui.city.style.top = Math.round(y) + "px";
       return true;
     }
 
@@ -2261,12 +2266,16 @@
         var code = node.iata || node.icao || "";
         var airportLabel = node.airportType === "large" ? "대형 공항" : "중형 공항";
         var airportPlace = [node.city, node.countryKo].filter(Boolean).join(", ");
-        text = node.nameKo + (code ? " · " + code : "") + " · " + airportLabel + (airportPlace ? " · " + airportPlace : "") + " · 현지 " + clock.hhmm;
+        text = node.nameKo + (code ? " · " + code : "") + " · " + airportLabel + (airportPlace ? " · " + airportPlace : "");
       } else {
-        text = node.nameKo + ", " + node.countryKo + " · 현지 " + clock.hhmm;
+        text = node.nameKo + ", " + node.countryKo;
       }
       cityLabelKey = node.id + "|" + clock.hhmm;
+      var timeLine = document.createElement("span");
+      timeLine.className = "ilc-globe-city-time";
+      timeLine.textContent = "현지 " + clock.hhmm;
       ui.city.textContent = text;
+      ui.city.appendChild(timeLine);
       if (!placeCityLabel(node)) hideCityLabel();
     }
 
@@ -2504,7 +2513,41 @@
     function pauseGlobeRenderer() {
       stopRenderMonitor();
       if (!globe || typeof globe.pauseAnimation !== "function") return;
+      renderPaused = true;
       try { globe.pauseAnimation(); } catch (err) {}
+    }
+
+    // globe.gl draws a frame synchronously inside resumeAnimation and still reports
+    // itself as paused meanwhile. A nested resume from onZoom would start another
+    // render loop that can never be stopped, so resume only once.
+    function resumeGlobeRenderer() {
+      if (!renderPaused || renderResuming || typeof globe.resumeAnimation !== "function") return;
+      renderPaused = false;
+      renderResuming = true;
+      try { globe.resumeAnimation(); } catch (err) {}
+      renderResuming = false;
+      if (renderPaused) pauseGlobeRenderer();
+    }
+
+    // Safety net: never draw the scene more than twice within one display frame.
+    function limitFrameRenders() {
+      var composer = typeof globe.postProcessingComposer === "function" ? globe.postProcessingComposer() : null;
+      if (!composer || typeof composer.render !== "function") return;
+      var draw = composer.render;
+      var frameTime = -1;
+      var draws = 0;
+      composer.render = function () {
+        if (contextLost) return;
+        var now = document.timeline ? document.timeline.currentTime : null;
+        if (now != null) {
+          if (now !== frameTime) {
+            frameTime = now;
+            draws = 0;
+          }
+          if (++draws > 2) return;
+        }
+        return draw.apply(this, arguments);
+      };
     }
 
     function watchRenderer() {
@@ -2522,16 +2565,16 @@
     }
 
     function wakeRenderer(graceMs) {
-      if (destroyed || document.hidden || !globe) return;
+      if (destroyed || document.hidden || !globe || contextLost) return;
       renderAwakeUntil = Math.max(renderAwakeUntil, Date.now() + (graceMs || 1400));
-      if (typeof globe.resumeAnimation === "function") {
-        try { globe.resumeAnimation(); } catch (err) {}
-      }
+      resumeGlobeRenderer();
       if (!renderMonitorRaf) renderMonitorRaf = global.requestAnimationFrame(watchRenderer);
     }
 
     function onContextLost(event) {
       if (event && event.preventDefault) event.preventDefault();
+      contextLost = true;
+      if (freeRotate && freeRotate.stop) freeRotate.stop();
       pauseGlobeRenderer();
       stopRhythmClock();
       disposeDetailBorders(false);
@@ -2539,6 +2582,7 @@
     }
 
     function onContextRestored() {
+      contextLost = false;
       if (ui.recover) ui.recover.hidden = true;
       applyPixelRatio();
       if (detailBorderState === "loaded" && detailBorderTopology) {
@@ -3641,6 +3685,7 @@
         dismissCityLabel();
       });
       applyPixelRatio();
+      limitFrameRenders();
       bindContextCanvas();
       resize();
       wakeRenderer(1600);

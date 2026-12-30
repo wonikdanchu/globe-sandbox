@@ -264,17 +264,25 @@
   left: 0;
   top: 0;
   transform: translate(-50%, calc(-100% - 10px));
-  max-width: calc(100% - 32px);
-  padding: 4px 8px;
-  border-radius: 999px;
+  width: max-content;
+  max-width: min(320px, calc(100% - 32px));
+  padding: 5px 10px;
+  border-radius: 10px;
   background: rgba(8, 12, 18, 0.62);
   color: #e8eef4;
   font-size: 11px;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   z-index: 5;
+}
+
+.ilc-globe-root .ilc-globe-city-time {
+  display: block;
+  margin-top: 1px;
+  color: var(--ilc-globe-muted);
+  white-space: nowrap;
 }
 
 .ilc-globe-root .ilc-globe-city[hidden] {
