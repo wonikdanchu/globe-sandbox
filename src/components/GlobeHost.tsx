@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ENABLE_DUMMY_DOTS } from "@/lib/dummyActivityDots";
+import type { ActivityType } from "@/lib/supabase/profile";
+import DummyActivityLayer, { type DummyLayerHost } from "./DummyActivityLayer";
+import type { MapLocation } from "@/hooks/useMapUsers";
 import { usePresence, type PresenceDot } from "@/hooks/usePresence";
+import type { MapUserAnchor } from "./MapUserCard";
 
-type GlobeHandle = {
+type GlobeHandle = DummyLayerHost & {
   destroy: () => void;
   setPresenceDots?: (dots: PresenceDot[]) => void;
+  setMapUsers?: (users: MapUserLabel[]) => void;
+  closeMapUser?: () => void;
 };
+
+export type MapUserLabel = { handle: string; lat: number; lng: number; self: boolean };
 
 type GlobeNebulaApi = {
   create: (
@@ -16,7 +25,8 @@ type GlobeNebulaApi = {
       countriesGeoJsonUrl: string;
       onSelectCountry: (code: string) => void;
       onSelectPin: (pin: unknown) => void;
-      onLayerMode?: (mode: "cities" | "airports") => void;
+      onLayerMode?: (mode: "cities" | "off" | "airports") => void;
+      onSelectMapUser?: (anchor: MapUserAnchor | null) => void;
     }
   ) => GlobeHandle;
 };
@@ -55,13 +65,45 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
-export default function GlobeHost() {
+export default function GlobeHost({
+  activity,
+  mapUsers,
+  mapUserOpen,
+  onSelectMapUser,
+  onSelfLocation
+}: {
+  activity: ActivityType;
+  mapUsers: MapUserLabel[];
+  mapUserOpen: boolean;
+  onSelectMapUser: (anchor: MapUserAnchor | null) => void;
+  onSelfLocation: (location: MapLocation) => void;
+}) {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const [layerHost, setLayerHost] = useState<DummyLayerHost | null>(null);
   const globeRef = useRef<GlobeHandle | null>(null);
   const dotsRef = useRef<PresenceDot[]>([]);
-  const { dots } = usePresence();
+  const { dots, selfLocation } = usePresence();
+  const mapUsersRef = useRef<MapUserLabel[]>(mapUsers);
+  const selectRef = useRef(onSelectMapUser);
 
   dotsRef.current = dots;
+  mapUsersRef.current = mapUsers;
+  selectRef.current = onSelectMapUser;
+
+  useEffect(() => {
+    if (selfLocation) {
+      const { lat, lng, countryCode, city } = selfLocation;
+      onSelfLocation({ lat, lng, countryCode, city });
+    }
+  }, [selfLocation, onSelfLocation]);
+
+  useEffect(() => {
+    globeRef.current?.setMapUsers?.(mapUsers);
+  }, [mapUsers]);
+
+  useEffect(() => {
+    if (!mapUserOpen) globeRef.current?.closeMapUser?.();
+  }, [mapUserOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,10 +125,13 @@ export default function GlobeHost() {
         },
         onSelectPin: (pin) => {
           console.log("onSelectPin", pin);
-        }
+        },
+        onSelectMapUser: (anchor) => selectRef.current(anchor)
       });
       globeRef.current = instance;
+      if (ENABLE_DUMMY_DOTS) setLayerHost(instance);
       instance.setPresenceDots?.(dotsRef.current);
+      instance.setMapUsers?.(mapUsersRef.current);
     }
 
     start().catch((error) => {
@@ -100,6 +145,7 @@ export default function GlobeHost() {
         instance = null;
       }
       if (globeRef.current) globeRef.current = null;
+      setLayerHost(null);
     };
   }, []);
 
@@ -142,5 +188,10 @@ export default function GlobeHost() {
     };
   }, []);
 
-  return <div id="ilc-globe-host" ref={hostRef} />;
+  return (
+    <>
+      <div id="ilc-globe-host" ref={hostRef} />
+      {ENABLE_DUMMY_DOTS && layerHost && <DummyActivityLayer host={layerHost} activity={activity} />}
+    </>
+  );
 }

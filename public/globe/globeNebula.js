@@ -12,6 +12,9 @@
   var OTHER_PRESENCE_DOTS = "green";
   var PRESENCE_SELF_RENDER_ORDER = 5;
   var MY_LOCATION_DOT_CSS_PX = 5.2;
+  var MAP_USER_LIMIT = 80;
+  var MAP_USER_SPACING = 14;
+  var MAP_USER_HIT_PX = 14;
   var START_GEO_TIMEOUT_MS = 1400;
   var NIGHT_RADIUS_SCALE = 1.004;
   var RHYTHM_ACTIVE = "#22F57E";
@@ -325,10 +328,14 @@
     root.innerHTML =
       '<canvas class="ilc-globe-space" data-ilc-space="1" aria-hidden="true"></canvas>' +
       '<div class="ilc-globe-stage" data-ilc-stage="1"></div>' +
+      '<div class="ilc-globe-self" data-ilc-self="1" aria-hidden="true" hidden></div>' +
+      '<div class="ilc-globe-users" data-ilc-users="1"></div>' +
       '<div class="ilc-globe-ui">' +
         '<div class="ilc-globe-city" data-ilc-city="1" hidden></div>' +
-        '<div class="ilc-globe-mode" data-ilc-mode="1" role="group" aria-label="지도 데이터">' +
+        '<div class="ilc-globe-mode" data-ilc-mode="1" data-mode="cities" role="group" aria-label="지도 데이터">' +
+          '<span class="ilc-globe-mode-thumb" aria-hidden="true"></span>' +
           '<button type="button" class="ilc-globe-mode-btn is-active" data-ilc-mode-cities="1" aria-pressed="true">도시</button>' +
+          '<button type="button" class="ilc-globe-mode-btn ilc-globe-mode-off" data-ilc-mode-off="1" aria-pressed="false" aria-label="도시·공항 숨기기" title="도시·공항 숨기기"></button>' +
           '<button type="button" class="ilc-globe-mode-btn" data-ilc-mode-airports="1" aria-pressed="false">공항</button>' +
         "</div>" +
         '<div class="ilc-globe-recover" data-ilc-recover="1" hidden>' +
@@ -347,7 +354,11 @@
     return {
       space: root.querySelector("[data-ilc-space]"),
       stage: root.querySelector("[data-ilc-stage]"),
+      selfDot: root.querySelector("[data-ilc-self]"),
+      users: root.querySelector("[data-ilc-users]"),
       city: root.querySelector("[data-ilc-city]"),
+      mode: root.querySelector("[data-ilc-mode]"),
+      modeOff: root.querySelector("[data-ilc-mode-off]"),
       modeCities: root.querySelector("[data-ilc-mode-cities]"),
       modeAirports: root.querySelector("[data-ilc-mode-airports]"),
       recover: root.querySelector("[data-ilc-recover]"),
@@ -450,6 +461,12 @@
     var pinTexture = null;
     var presenceMaterials = null;
     var presenceSelfPoints = null;
+    var selfDotLocation = null;
+    var mapUsers = [];
+    var mapUserLabels = [];
+    var selectedMapUser = "";
+    var mapUserTap = false;
+    var onSelectMapUser = typeof opts.onSelectMapUser === "function" ? opts.onSelectMapUser : function () {};
     var presenceOtherPoints = null;
     var selectedCityId = "";
     var microRhythmVisible = false;
@@ -536,6 +553,7 @@
     }
 
     function cardCountText(code) {
+      if (layerMode === "off") return "";
       if (layerMode === "airports") return "주요 공항 " + majorAirportCount(code) + "개";
       return "주요 도시 " + majorCityCount(code) + "개";
     }
@@ -1174,8 +1192,33 @@
         presenceSelfPoints.visible = false;
         presenceSelfPoints.userData = { capacity: 0, count: 0, presence: "self" };
         globe.scene().add(presenceSelfPoints);
+        // Follow the camera in the same frame the globe is drawn.
+        var scene = globe.scene();
+        var previousAfterRender = scene.onAfterRender;
+        scene.onAfterRender = function () {
+          if (previousAfterRender) previousAfterRender.apply(this, arguments);
+          placeSelfDot();
+          placeMapUsers();
+        };
       }
       return true;
+    }
+
+    // The self dot is a CSS-animated overlay, so it can breathe while the WebGL renderer is idle.
+    function placeSelfDot() {
+      var el = ui.selfDot;
+      if (!el) return;
+      var screen = null;
+      if (!destroyed && globe && selfDotLocation &&
+          rhythmPointFacesCamera(selfDotLocation.lat, selfDotLocation.lng, INTERNET_ALTITUDE)) {
+        screen = globe.getScreenCoords(selfDotLocation.lat, selfDotLocation.lng, INTERNET_ALTITUDE);
+      }
+      if (!screen) {
+        if (!el.hidden) el.hidden = true;
+        return;
+      }
+      el.style.transform = "translate3d(" + screen.x.toFixed(1) + "px," + screen.y.toFixed(1) + "px,0)";
+      if (el.hidden) el.hidden = false;
     }
 
     function selfPresencePointSize() {
@@ -1229,7 +1272,119 @@
         }
         fillPresencePoints(presenceOtherPoints, otherDots, presencePointSize());
         fillPresencePoints(presenceSelfPoints, selfDots, selfPresencePointSize());
+        presenceSelfPoints.visible = false;
+        selfDotLocation = selfDots.length ? { lat: selfDots[0].lat, lng: selfDots[0].lng } : null;
+        placeSelfDot();
+        placeMapUsers();
       } catch (e) {}
+    }
+
+    function setMapUsers(users) {
+      mapUsers = Array.isArray(users) ? users.slice() : [];
+      ui.users.innerHTML = "";
+      mapUserLabels = mapUsers.map(function (user) {
+        var el = document.createElement("div");
+        el.className = user.self ? "ilc-globe-user is-self" : "ilc-globe-user";
+        el.hidden = true;
+        var dot = document.createElement("span");
+        dot.className = "ilc-globe-user-dot";
+        el.appendChild(dot);
+        ui.users.appendChild(el);
+        return { user: user, el: el, shown: false, x: 0, y: 0 };
+      });
+      if (selectedMapUser && !mapUsers.some(function (user) { return user.handle === selectedMapUser; })) {
+        closeMapUser();
+      }
+      placeMapUsers();
+    }
+
+    function placeMapUsers() {
+      if (destroyed || !globe || !sceneRevealed || !mapUserLabels.length) return;
+      var width = globe.width();
+      var height = globe.height();
+      var placed = [];
+      var shown = 0;
+      var hasSelf = mapUserLabels.length && mapUserLabels[0].user.self;
+      if (!hasSelf && selfDotLocation) {
+        var selfScreen = globe.getScreenCoords(selfDotLocation.lat, selfDotLocation.lng, INTERNET_ALTITUDE);
+        if (selfScreen) placed.push({ x: selfScreen.x, y: selfScreen.y });
+      }
+      for (var i = 0; i < mapUserLabels.length; i++) {
+        var label = mapUserLabels[i];
+        var at = label.user.self ? selfDotLocation : label.user;
+        var screen = null;
+        if (at && shown < MAP_USER_LIMIT && rhythmPointFacesCamera(at.lat, at.lng, INTERNET_ALTITUDE)) {
+          screen = globe.getScreenCoords(at.lat, at.lng, INTERNET_ALTITUDE);
+        }
+        if (!screen || screen.x < 0 || screen.y < 0 || screen.x > width || screen.y > height) {
+          label.shown = false;
+          if (!label.el.hidden) label.el.hidden = true;
+          continue;
+        }
+        shown++;
+        if (label.el.hidden) label.el.hidden = false;
+        // Members in the same country share a spot, so fan their dots out around it.
+        var x = screen.x;
+        var y = screen.y;
+        for (var k = 1; k <= 40 && mapUserSpotTaken(placed, x, y); k++) {
+          var angle = k * 2.4;
+          var radius = MAP_USER_SPACING * Math.sqrt(k);
+          x = screen.x + Math.cos(angle) * radius;
+          y = screen.y + Math.sin(angle) * radius;
+        }
+        label.x = x;
+        label.y = y;
+        label.shown = true;
+        placed.push(label);
+        label.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0)";
+      }
+    }
+
+    function mapUserSpotTaken(placed, x, y) {
+      for (var i = 0; i < placed.length; i++) {
+        var dx = placed[i].x - x;
+        var dy = placed[i].y - y;
+        if (dx * dx + dy * dy < MAP_USER_SPACING * MAP_USER_SPACING * 0.8) return true;
+      }
+      return false;
+    }
+
+    function mapUserAt(clientX, clientY) {
+      var rect = ui.users.getBoundingClientRect();
+      var x = clientX - rect.left;
+      var y = clientY - rect.top;
+      var best = null;
+      var bestDist = MAP_USER_HIT_PX;
+      for (var i = 0; i < mapUserLabels.length; i++) {
+        var label = mapUserLabels[i];
+        if (!label.shown) continue;
+        var dist = Math.sqrt((x - label.x) * (x - label.x) + (y - label.y) * (y - label.y));
+        if (dist <= bestDist) {
+          best = label;
+          bestDist = dist;
+        }
+      }
+      return best ? { label: best, rect: rect } : null;
+    }
+
+    function openMapUser(found) {
+      var label = found.label;
+      clearPendingGlobeTap();
+      dismissCityLabel();
+      tapSelectedRhythmNode = false;
+      selectedMapUser = label.user.handle;
+      onSelectMapUser({
+        handle: label.user.handle,
+        x: found.rect.left + label.x,
+        top: found.rect.top + label.y - 6,
+        bottom: found.rect.top + label.y + 6
+      });
+    }
+
+    function closeMapUser() {
+      if (!selectedMapUser) return;
+      selectedMapUser = "";
+      onSelectMapUser(null);
     }
 
     function setPresenceDots(dots) {
@@ -1657,6 +1812,7 @@
     }
 
     function activeRhythmNodes() {
+      if (layerMode === "off") return [];
       if (layerMode === "airports") return airportNodes;
       return internetNodes;
     }
@@ -1982,12 +2138,16 @@
     }
 
     function dismissCityLabel() {
+      closeMapUser();
       if (!selectedCityId && (!ui.city || ui.city.hidden)) return;
       selectedCityId = "";
       hideCityLabel();
     }
 
     function updateModeButtons() {
+      ui.mode.setAttribute("data-mode", layerMode);
+      ui.modeOff.classList.toggle("is-active", layerMode === "off");
+      ui.modeOff.setAttribute("aria-pressed", layerMode === "off" ? "true" : "false");
       if (ui.modeCities) {
         var citiesActive = layerMode === "cities";
         ui.modeCities.classList.toggle("is-active", citiesActive);
@@ -2001,7 +2161,7 @@
     }
 
     function setLayerMode(next) {
-      var mode = next === "airports" ? "airports" : "cities";
+      var mode = next === "airports" || next === "off" ? next : "cities";
       if (layerMode === mode) return;
       layerMode = mode;
       selectedCityId = "";
@@ -2025,6 +2185,48 @@
       setLayerMode("airports");
     }
 
+    function onModeOff() {
+      setLayerMode("off");
+    }
+
+    // Lets the switch thumb be dragged between the three stops.
+    var modeDrag = null;
+    var modeDragEnded = false;
+
+    function onModeDragStart(event) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      modeDragEnded = false;
+      modeDrag = { id: event.pointerId, x: event.clientX, moved: false };
+    }
+
+    function onModeDragMove(event) {
+      if (!modeDrag || event.pointerId !== modeDrag.id) return;
+      if (!modeDrag.moved && Math.abs(event.clientX - modeDrag.x) < GLOBE_TAP_DRAG_PX) return;
+      modeDrag.moved = true;
+      var stops = [[ui.modeCities, "cities"], [ui.modeOff, "off"], [ui.modeAirports, "airports"]];
+      var mode = "airports";
+      for (var i = 0; i < 2; i++) {
+        if (event.clientX < stops[i][0].getBoundingClientRect().right) {
+          mode = stops[i][1];
+          break;
+        }
+      }
+      setLayerMode(mode);
+    }
+
+    function onModeDragEnd(event) {
+      if (!modeDrag || event.pointerId !== modeDrag.id) return;
+      modeDragEnded = modeDrag.moved;
+      modeDrag = null;
+    }
+
+    function onModeClickCapture(event) {
+      // A drag that ends on its starting button must not select that button again.
+      if (!modeDragEnded || !event.detail) return;
+      modeDragEnded = false;
+      event.stopPropagation();
+    }
+
     function refreshCityLabel() {
       if (!globe) {
         showCityLabel(null);
@@ -2046,7 +2248,9 @@
       var altitude = globe && globe.pointOfView ? ((globe.pointOfView() || {}).altitude) : FOCUS_ALTITUDE;
       var band = rhythmClusterBand || clusterBandForAltitude(altitude);
       var clusters = [];
-      if (layerMode === "airports") {
+      if (layerMode === "off") {
+        return { band: band, clusters: clusters };
+      } else if (layerMode === "airports") {
         clusters = ((airportClusterSets && airportClusterSets[band]) || []).slice();
       } else {
         clusters = ((rhythmClusterSets && rhythmClusterSets.city && rhythmClusterSets.city[band]) || []).slice();
@@ -2381,6 +2585,9 @@
       syncDetailBorders();
       applyPixelRatio();
       refreshCityLabel();
+      placeSelfDot();
+      closeMapUser();
+      placeMapUsers();
     }
 
     function globeSurfaceMesh() {
@@ -2968,31 +3175,41 @@
       if (!silent) state.onSelectCountry(null);
     }
 
+    // Selects the tapped node's country and keeps the camera still so the label stays open.
+    function selectTappedNodeCountry(polygonCode) {
+      if (!rhythmNodeById) prepareRhythmData();
+      var node = selectedCityId ? rhythmNodeById[selectedCityId] : null;
+      var own = node ? normalizeCode(node.isoA2) : "";
+      var under = normalizeCode(polygonCode);
+      var code = own;
+      // Overseas territories are drawn as part of their parent country's outline.
+      if (under && (!own || !featuresForCode(own).length)) code = under;
+      clearPendingGlobeTap();
+      if (!code) return;
+      state.selectedCountryCode = code;
+      renderCard();
+      refreshPolygons();
+      wakeRenderer(1400);
+      state.onSelectCountry(code);
+    }
+
+    function keepsCameraOnNodeTap() {
+      return tapSelectedRhythmNode && POINT_TAP_CAMERA === "keep-everything";
+    }
+
     function handleGlobeCountryTap(code, x, y) {
       var next = normalizeCode(code);
       if (!next) return;
+      if (keepsCameraOnNodeTap()) {
+        selectTappedNodeCountry(next);
+        return;
+      }
       previewCountryCode = next;
       refreshPolygons();
       clearSingleTapTimer();
       singleTapTimer = setTimeout(function () {
         singleTapTimer = null;
         previewCountryCode = "";
-        if (tapSelectedRhythmNode && POINT_TAP_CAMERA === "keep-everything") {
-          if (layerMode === "airports" && selectedCityId) {
-            if (!rhythmNodeById) prepareRhythmData();
-            var airport = rhythmNodeById[selectedCityId];
-            var airportCountry = airport && normalizeCode(airport.isoA2);
-            if (airportCountry) {
-              state.selectedCountryCode = airportCountry;
-              renderCard();
-              state.onSelectCountry(airportCountry);
-            }
-          }
-          refreshPolygons();
-          refreshCityLabel();
-          wakeRenderer(1400);
-          return;
-        }
         if (tapSelectedRhythmNode && POINT_TAP_CAMERA === "keep-height-only") {
           confirmCountryLocate(next, false, false, true);
           return;
@@ -3002,6 +3219,11 @@
     }
 
     function handleGlobeOceanTap() {
+      // Coastal and island nodes can sit just outside the country outline.
+      if (keepsCameraOnNodeTap()) {
+        selectTappedNodeCountry("");
+        return;
+      }
       var hadSelection = !!state.selectedCountryCode;
       clearPendingGlobeTap();
       if (hadSelection) clearCountrySelection(false);
@@ -3045,6 +3267,7 @@
       lastTap = false;
       pinTapHandled = false;
       tapSelectedRhythmNode = false;
+      mapUserTap = false;
       renderPointerActive = true;
       wakeRenderer(1400);
     }
@@ -3075,7 +3298,15 @@
       lastTap = !moved && elapsed <= TAP_MAX_MS;
       lastGlobePointer = { x: now.x, y: now.y };
       if (moved) clearPendingGlobeTap();
-      if (lastTap) selectCityNearTap();
+      var foundUser = lastTap ? mapUserAt(now.x, now.y) : null;
+      if (foundUser) {
+        if (foundUser.label.user.handle === selectedMapUser) closeMapUser();
+        else openMapUser(foundUser);
+        mapUserTap = true;
+      } else if (lastTap) {
+        closeMapUser();
+        selectCityNearTap();
+      }
       else if (moved) dismissCityLabel();
       else refreshCityLabel();
       pointerStart = null;
@@ -3092,6 +3323,12 @@
     function bindUi() {
       if (ui.modeCities) ui.modeCities.addEventListener("click", onModeCities);
       if (ui.modeAirports) ui.modeAirports.addEventListener("click", onModeAirports);
+      ui.modeOff.addEventListener("click", onModeOff);
+      ui.mode.addEventListener("click", onModeClickCapture, true);
+      ui.mode.addEventListener("pointerdown", onModeDragStart);
+      global.addEventListener("pointermove", onModeDragMove);
+      global.addEventListener("pointerup", onModeDragEnd);
+      global.addEventListener("pointercancel", onModeDragEnd);
       if (ui.recoverBtn) ui.recoverBtn.addEventListener("click", onRecoverClick);
       container.addEventListener("pointerdown", onPointerDown, true);
       container.addEventListener("pointermove", onPointerMove, true);
@@ -3103,6 +3340,12 @@
     function unbindUi() {
       if (ui.modeCities) ui.modeCities.removeEventListener("click", onModeCities);
       if (ui.modeAirports) ui.modeAirports.removeEventListener("click", onModeAirports);
+      ui.modeOff.removeEventListener("click", onModeOff);
+      ui.mode.removeEventListener("click", onModeClickCapture, true);
+      ui.mode.removeEventListener("pointerdown", onModeDragStart);
+      global.removeEventListener("pointermove", onModeDragMove);
+      global.removeEventListener("pointerup", onModeDragEnd);
+      global.removeEventListener("pointercancel", onModeDragEnd);
       if (ui.recoverBtn) ui.recoverBtn.removeEventListener("click", onRecoverClick);
       ui.stage.removeEventListener("wheel", onGlobeWheel);
       container.removeEventListener("pointerdown", onPointerDown, true);
@@ -3145,14 +3388,15 @@
       }
 
       globe.onPolygonClick(function (polygon) {
-        if (!lastTap || pinTapHandled) return;
+        if (!lastTap || pinTapHandled || mapUserTap) return;
         var code = countryCodeOf(polygon);
         var point = lastGlobePointer || { x: 0, y: 0 };
         if (code) handleGlobeCountryTap(code, point.x, point.y);
+        else if (keepsCameraOnNodeTap()) selectTappedNodeCountry("");
       });
 
       globe.onPointClick(function (pin) {
-        if (!lastTap) return;
+        if (!lastTap || mapUserTap) return;
         if (!pin) return;
         pinTapHandled = true;
         state.onSelectPin(pin);
@@ -3163,7 +3407,7 @@
       });
 
       globe.onGlobeClick(function () {
-        if (!lastTap || pinTapHandled) return;
+        if (!lastTap || pinTapHandled || mapUserTap) return;
         handleGlobeOceanTap();
       });
 
@@ -3317,6 +3561,23 @@
       focusCountry: function (code) {
         if (destroyed) return;
         focusCountry(code);
+      },
+      setMapUsers: function (users) {
+        if (destroyed) return;
+        setMapUsers(users);
+      },
+      closeMapUser: function () {
+        selectedMapUser = "";
+      },
+      // Read access for separately mounted layers.
+      getLayerContext: function () {
+        if (destroyed || !globe || !sceneRevealed || !rhythmPointCtors) return null;
+        return {
+          globe: globe,
+          ctors: rhythmPointCtors,
+          nodes: internetNodes.length ? internetNodes : airportNodes,
+          wake: function () { wakeRenderer(600); }
+        };
       },
       setPresenceDots: function (dots) {
         if (destroyed) return;

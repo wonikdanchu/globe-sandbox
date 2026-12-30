@@ -3,8 +3,11 @@
 import { useEffect, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { PRESENCE_CHANNEL } from "@/lib/constants";
-import { buildSnappedLocation, type SnappedLocation } from "@/lib/geoSnap";
+import { buildSnappedLocation, snapCountryLocation, type SnappedLocation } from "@/lib/geoSnap";
 import { getSupabase } from "@/lib/supabase";
+import { findWorldCountry } from "@/lib/worldCountries";
+
+export type SelfLocation = SnappedLocation & { city: string };
 
 export type PresenceDot = {
   lat: number;
@@ -25,6 +28,7 @@ type PresencePayload = {
 type GeoResponse = {
   available?: boolean;
   countryCode?: string;
+  city?: string;
 };
 
 function createSessionKey(): string {
@@ -38,40 +42,39 @@ function bucketKey(lat: number, lng: number): string {
   return `${lat.toFixed(4)},${lng.toFixed(4)}`;
 }
 
-async function fallbackCountryFromTimeZone(): Promise<string> {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (!timeZone) return "";
-  const response = await fetch("/data/global-internet-nodes.json");
-  const nodes = (await response.json()) as Array<{ tz?: string; isoA2?: string }>;
-  if (!Array.isArray(nodes)) return "";
-  const counts = new Map<string, number>();
-  let best = "";
-  let bestCount = 0;
-  for (const node of nodes) {
-    if (!node || node.tz !== timeZone || !node.isoA2) continue;
-    const code = node.isoA2.toUpperCase();
-    const next = (counts.get(code) || 0) + 1;
-    counts.set(code, next);
-    if (next > bestCount) {
-      best = code;
-      bestCount = next;
+async function resolveLocation(sessionKey: string): Promise<SelfLocation | null> {
+  const params = new URLSearchParams();
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (timeZone) params.set("tz", timeZone);
+  } catch {
+    // The server can still use the IP location.
+  }
+  if (process.env.NODE_ENV !== "production") {
+    const page = new URLSearchParams(window.location.search);
+    for (const key of ["country", "city"]) {
+      const value = page.get(key);
+      if (value !== null) params.set(key, value);
     }
   }
-  return best;
-}
 
-async function resolveCountryCode(): Promise<string> {
+  try {
+    const response = await fetch(`/api/location?${params}`, { cache: "no-store" });
+    if (!response.ok) throw new Error("location unavailable");
+    const geo = (await response.json()) as GeoResponse;
+    const country = geo.available ? findWorldCountry(geo.countryCode) : null;
+    return country ? { ...snapCountryLocation(country, sessionKey), city: geo.city || "" } : null;
+  } catch {
+    // Fall back to the country-only endpoint.
+  }
+
   try {
     const response = await fetch("/api/geo", { cache: "no-store" });
     const geo = (await response.json()) as GeoResponse;
-    if (geo.available && geo.countryCode) return geo.countryCode;
+    const location = geo.available && geo.countryCode ? buildSnappedLocation(geo.countryCode, sessionKey) : null;
+    return location ? { ...location, city: "" } : null;
   } catch {
-    // Fall through to the browser timezone when geo is unavailable.
-  }
-  try {
-    return await fallbackCountryFromTimeZone();
-  } catch {
-    return "";
+    return null;
   }
 }
 
@@ -79,6 +82,7 @@ export function usePresence() {
   const [dots, setDots] = useState<PresenceDot[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [status, setStatus] = useState("idle");
+  const [selfLocation, setSelfLocation] = useState<SelfLocation | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,19 +128,15 @@ export function usePresence() {
 
     async function start() {
       setStatus("locating");
-      const countryCode = await resolveCountryCode();
+      const resolved = await resolveLocation(sessionKey);
       if (cancelled) return;
-      if (!countryCode) {
+      if (!resolved) {
         setStatus("unavailable");
         return;
       }
-
-      location = buildSnappedLocation(countryCode, sessionKey);
-      if (!location) {
-        setStatus("unavailable");
-        return;
-      }
+      location = resolved;
       joinedAt = Date.now();
+      setSelfLocation(resolved);
       setDots([{ lat: location.lat, lng: location.lng, count: 1, hasSelf: true }]);
       setTotalCount(1);
 
@@ -192,5 +192,5 @@ export function usePresence() {
     };
   }, []);
 
-  return { dots, totalCount, status };
+  return { dots, totalCount, status, selfLocation };
 }

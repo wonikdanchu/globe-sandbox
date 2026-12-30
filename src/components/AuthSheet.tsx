@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClipboardEvent, FormEvent, SyntheticEvent } from "react";
 import type { User } from "@supabase/supabase-js";
+import type { MapViewer } from "@/hooks/useMapUsers";
+import { useProfile } from "@/hooks/useProfile";
+import { leaveMapPresence } from "@/lib/supabase/mapUsers";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import AccountPanel from "./AccountPanel";
+import ActivityMenu from "./ActivityMenu";
+import DelayLetterButton from "./DelayLetterButton";
 import styles from "./AuthSheet.module.css";
 
 const PENDING_KEY = "globe-auth-pending-otp";
@@ -111,7 +117,13 @@ const isolateEvents = {
   onDoubleClick: stop
 };
 
-export default function AuthSheet() {
+export default function AuthSheet({
+  locationName = "",
+  onViewerChange
+}: {
+  locationName?: string;
+  onViewerChange?: (viewer: MapViewer) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [configured, setConfigured] = useState(true);
   const [user, setUser] = useState<User | null>(null);
@@ -128,6 +140,22 @@ export default function AuthSheet() {
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const backdropPressRef = useRef(false);
+
+  const userId = user?.id ?? "";
+  const store = useProfile(userId);
+  const needsSetup = store.status === "ready" && !store.profile;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const showSettings = settingsOpen && !!store.profile;
+  const viewerProfile = store.profile;
+  const viewerVisible = store.settings.show_on_map;
+
+  useEffect(() => {
+    onViewerChange?.(userId ? { userId, profile: viewerProfile, visible: viewerVisible } : null);
+  }, [onViewerChange, userId, viewerProfile, viewerVisible]);
+
+  useEffect(() => {
+    if (needsSetup) setOpen(true);
+  }, [needsSetup, userId]);
 
   const updatePending = useCallback((next: PendingOtp | null) => {
     writePending(next);
@@ -211,6 +239,7 @@ export default function AuthSheet() {
 
   const close = useCallback(() => {
     setOpen(false);
+    setSettingsOpen(false);
     setError("");
     setNotice("");
     triggerRef.current?.focus({ preventScroll: true });
@@ -226,8 +255,8 @@ export default function AuthSheet() {
       }
       if (event.key !== "Tab" || !sheetRef.current) return;
       const focusable = Array.from(
-        sheetRef.current.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled)")
-      );
+        sheetRef.current.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), textarea:not(:disabled)")
+      ).filter((element) => element.getClientRects().length > 0);
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -343,6 +372,8 @@ export default function AuthSheet() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     void run("signout", async () => {
+      // Leaving the map needs the session, so do it before signing out.
+      await leaveMapPresence().catch(() => {});
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) {
         const { data } = await supabase.auth.getSession();
@@ -351,6 +382,7 @@ export default function AuthSheet() {
       updatePending(null);
       setEmail("");
       setUser(null);
+      setSettingsOpen(false);
     });
   }
 
@@ -368,7 +400,9 @@ export default function AuthSheet() {
     setError("");
   }
 
-  const title = step === "account" ? "계정" : "로그인";
+  const title =
+    step !== "account" ? "로그인" : needsSetup ? "초기 프로필 설정" : showSettings ? "설정" : "프로필";
+  const triggerLabel = !user ? "로그인" : store.profile ? store.profile.handle : needsSetup ? "설정" : "프로필";
   const feedback = (
     <>
       {error && (
@@ -386,18 +420,36 @@ export default function AuthSheet() {
 
   return (
     <div className={styles.root}>
+      {store.profile && <ActivityMenu key={store.profile.id} profile={store.profile} onSaved={store.setProfile} />}
+      {store.profile && <DelayLetterButton key={`letter-${store.profile.id}`} />}
       <button
         ref={triggerRef}
         type="button"
         className={styles.trigger}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-label={triggerLabel}
+        title={triggerLabel}
         onClick={() => {
           setNow(Date.now());
           setOpen(true);
         }}
       >
-        {user ? "계정" : "로그인"}
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4.5 20.5c0-3.9 3.4-6.5 7.5-6.5s7.5 2.6 7.5 6.5" />
+        </svg>
+        {needsSetup && <span className={styles.dot} aria-hidden="true" />}
       </button>
 
       {open && (
@@ -416,7 +468,7 @@ export default function AuthSheet() {
         >
           <div
             ref={sheetRef}
-            className={styles.sheet}
+            className={step === "account" ? `${styles.sheet} ${styles.sheetWide}` : styles.sheet}
             role="dialog"
             aria-modal="true"
             aria-labelledby="globe-auth-title"
@@ -424,9 +476,27 @@ export default function AuthSheet() {
             {...isolateEvents}
           >
             <div className={styles.header}>
-              <h2 id="globe-auth-title" className={styles.title}>
-                {title}
-              </h2>
+              <div className={styles.titleRow}>
+                {step === "account" && showSettings && (
+                  <button
+                    type="button"
+                    className={styles.iconBtn}
+                    aria-label="프로필로 돌아가기"
+                    autoFocus
+                    onClick={() => {
+                      setSettingsOpen(false);
+                      requestAnimationFrame(() => sheetRef.current?.querySelector<HTMLElement>("[data-settings-btn]")?.focus());
+                    }}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M15 5l-7 7 7 7" />
+                    </svg>
+                  </button>
+                )}
+                <h2 id="globe-auth-title" className={styles.title}>
+                  {title}
+                </h2>
+              </div>
               <button type="button" className={styles.close} aria-label="닫기" onClick={close}>
                 ×
               </button>
@@ -512,9 +582,15 @@ export default function AuthSheet() {
 
             {step === "account" && user && (
               <div className={styles.form}>
-                <p className={styles.account} title={user.email}>
-                  {user.email}
-                </p>
+                <AccountPanel
+                  key={user.id}
+                  userId={user.id}
+                  email={user.email ?? ""}
+                  locationName={locationName}
+                  store={store}
+                  showSettings={showSettings}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                />
                 {feedback}
                 <button type="button" className={styles.secondary} disabled={!!busy} onClick={onSignOut}>
                   {busy === "signout" ? "로그아웃 중…" : "로그아웃"}

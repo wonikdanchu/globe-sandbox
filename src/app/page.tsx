@@ -1,11 +1,5 @@
-import AuthSheet from "@/components/AuthSheet";
-import GlobeHost from "@/components/GlobeHost";
+import GlobeApp from "@/components/GlobeApp";
 
 export default function Page() {
-  return (
-    <>
-      <GlobeHost />
-      <AuthSheet />
-    </>
-  );
+  return <GlobeApp />;
 }

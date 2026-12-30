@@ -39,9 +39,40 @@ function snap(value: number, gridDeg: number): number {
   return Math.round(value / gridDeg) * gridDeg;
 }
 
+function snapPoint(lat: number, lng: number, grid: number): { lat: number; lng: number } {
+  const snappedLat = Math.max(-90, Math.min(90, snap(lat, grid)));
+  let snappedLng = snap(lng, grid);
+  if (snappedLng > 180) snappedLng -= 360;
+  if (snappedLng < -180) snappedLng += 360;
+  return { lat: Number(snappedLat.toFixed(4)), lng: Number(snappedLng.toFixed(4)) };
+}
+
+let byPoint: Map<string, CountryCentroid> | null = null;
+
+/** Finds the country whose snapped grid cells include this point. */
+export function findCountryAtPoint(lat: number, lng: number): CountryCentroid | null {
+  if (!byPoint) {
+    byPoint = new Map();
+    for (const country of byCode.values()) {
+      const grid = country.gridDeg > 0 ? country.gridDeg : 1;
+      const reach = grid * 0.4;
+      for (const dLat of [-reach, reach]) {
+        for (const dLng of [-reach, reach]) {
+          const point = snapPoint(country.lat + dLat, country.lng + dLng, grid);
+          byPoint.set(`${point.lat},${point.lng}`, country);
+        }
+      }
+    }
+  }
+  return byPoint.get(`${Number(lat.toFixed(4))},${Number(lng.toFixed(4))}`) || null;
+}
+
 export function buildSnappedLocation(countryCode: string, sessionKey: string): SnappedLocation | null {
   const country = findCountry(countryCode);
-  if (!country) return null;
+  return country ? snapCountryLocation(country, sessionKey) : null;
+}
+
+export function snapCountryLocation(country: CountryCentroid, sessionKey: string): SnappedLocation {
 
   const grid = country.gridDeg > 0 ? country.gridDeg : 1;
   const latHash = fnv1a(sessionKey + ":lat:" + country.isoA2);
