@@ -372,23 +372,6 @@
       '<div class="ilc-globe-users" data-ilc-users="1"></div>' +
       '<div class="ilc-globe-ui">' +
         '<div class="ilc-globe-city" data-ilc-city="1" hidden></div>' +
-        '<div class="ilc-globe-mode" data-ilc-mode="1" data-mode="cities" role="group" aria-label="지도 데이터">' +
-          '<span class="ilc-globe-mode-thumb" aria-hidden="true"></span>' +
-          '<button type="button" class="ilc-globe-mode-btn is-active" data-ilc-mode-cities="1" aria-pressed="true">도시</button>' +
-          '<button type="button" class="ilc-globe-mode-btn ilc-globe-mode-off" data-ilc-mode-off="1" aria-pressed="false" aria-label="도시·공항 숨기기" title="도시·공항 숨기기">' +
-            // Same eye-off icon as the "hide" option in ActivityMenu.tsx.
-            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-              '<path d="M10 5.7A9.6 9.6 0 0 1 12 5.5c5.5 0 9 6.5 9 6.5a16 16 0 0 1-2.6 3.4M6.6 7.1A15.5 15.5 0 0 0 3 12s3.5 6.5 9 6.5a9 9 0 0 0 4.6-1.3M10 10a2.8 2.8 0 0 0 4 4M4 4l16 16"/>' +
-            "</svg>" +
-          "</button>" +
-          '<button type="button" class="ilc-globe-mode-btn" data-ilc-mode-airports="1" aria-pressed="false">공항</button>' +
-        "</div>" +
-        '<button type="button" class="ilc-globe-lights" data-ilc-lights="1" aria-pressed="false" aria-label="야간 불빛 표시 전환">' +
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>' +
-          "</svg>" +
-          "<span>불빛</span>" +
-        "</button>" +
         '<div class="ilc-globe-credit" data-ilc-credit="1">' +
           '<button type="button" class="ilc-globe-credit-btn" data-ilc-credit-btn="1" aria-label="데이터 출처 정보" title="데이터 출처 정보" aria-expanded="false" aria-controls="ilc-globe-credit-detail">' +
             '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">' +
@@ -424,11 +407,6 @@
       selfDot: root.querySelector("[data-ilc-self]"),
       users: root.querySelector("[data-ilc-users]"),
       city: root.querySelector("[data-ilc-city]"),
-      mode: root.querySelector("[data-ilc-mode]"),
-      modeOff: root.querySelector("[data-ilc-mode-off]"),
-      modeCities: root.querySelector("[data-ilc-mode-cities]"),
-      modeAirports: root.querySelector("[data-ilc-mode-airports]"),
-      lights: root.querySelector("[data-ilc-lights]"),
       credit: root.querySelector("[data-ilc-credit]"),
       creditBtn: root.querySelector("[data-ilc-credit-btn]"),
       creditDetail: root.querySelector("[data-ilc-credit-detail]"),
@@ -524,6 +502,8 @@
     var nightLightsState = "idle"; // idle | loading | ready | failed
     var nightLightsImage = null;
     var nightLightsTexture = null;
+    var onLayersChange = typeof opts.onLayersChange === "function" ? opts.onLayersChange : null;
+    var layersKey = "";
     var rhythmTimer = null;
     var rhythmMinute = "";
     var rhythmCache = {};
@@ -643,6 +623,7 @@
     function cardCountText(code) {
       if (layerMode === "off") return "";
       if (layerMode === "airports") return "주요 공항 " + majorAirportCount(code) + "개";
+      if (layerMode === "both") return "주요 도시 " + majorCityCount(code) + "개 · 공항 " + majorAirportCount(code) + "개";
       return "주요 도시 " + majorCityCount(code) + "개";
     }
 
@@ -1853,12 +1834,15 @@
       syncNightLights();
     }
 
+    // The host draws the layer menu; this reports what it should show.
     function updateNightLightsButton() {
+      if (!onLayersChange) return;
       var failed = nightLightsState === "failed";
       var on = nightLightsOn && !failed;
-      ui.lights.setAttribute("aria-pressed", on ? "true" : "false");
-      ui.lights.setAttribute("aria-disabled", failed ? "true" : "false");
-      ui.lights.title = failed ? "야간 불빛 이미지를 불러올 수 없습니다" : "야간 불빛 " + (on ? "끄기" : "켜기");
+      var key = layerMode + on + failed;
+      if (key === layersKey) return;
+      layersKey = key;
+      onLayersChange({ mode: layerMode, lightsOn: on, lightsFailed: failed });
     }
 
     // Outside listeners exist only while the credits popup is open.
@@ -1959,19 +1943,12 @@
       wakeRenderer(300);
     }
 
-    function onNightLightsClick(event) {
-      event.stopPropagation();
+    function setNightLights(enabled) {
       if (nightLightsState === "failed") return;
-      nightLightsOn = !nightLightsOn;
+      nightLightsOn = !!enabled;
       writeNightLightsPref(nightLightsOn);
       syncNightLights();
     }
-
-    function stopNightLightsEvent(event) {
-      event.stopPropagation();
-    }
-
-    var NIGHT_LIGHTS_EVENTS = ["pointerdown", "pointermove", "pointerup", "touchstart", "touchmove", "touchend", "dblclick", "wheel"];
 
     function updateNightLayer(date) {
       if (!nightUniforms || !globe || typeof globe.getCoords !== "function") return;
@@ -2183,6 +2160,7 @@
     function activeRhythmNodes() {
       if (layerMode === "off") return [];
       if (layerMode === "airports") return airportNodes;
+      if (layerMode === "both") return internetNodes.concat(airportNodes);
       return internetNodes;
     }
 
@@ -2193,7 +2171,7 @@
       var i;
       var active = activeRhythmNodes();
       for (i = 0; i < active.length; i++) indexRhythmNode(rhythmGrid, active[i]);
-      if (layerMode === "cities") {
+      if (layerMode === "cities" || layerMode === "both") {
         for (i = 0; i < microRhythmNodesCache.length; i++) indexRhythmNode(rhythmGrid, microRhythmNodesCache[i]);
       }
       var pools = [internetNodes, airportNodes, microRhythmNodesCache];
@@ -2343,8 +2321,8 @@
       }
       rhythmClusterBand = clusterBandForAltitude(altitude);
       microRhythmVisible = altitude < MICROSTATE_VISIBLE_ALTITUDE;
-      var citiesOn = layerMode === "cities";
-      var airportsOn = layerMode === "airports";
+      var citiesOn = layerMode === "cities" || layerMode === "both";
+      var airportsOn = layerMode === "airports" || layerMode === "both";
       for (var i = 0; i < internetMeshes.length; i++) {
         var mesh = internetMeshes[i];
         var show = citiesOn && mesh.userData.band === rhythmClusterBand && mesh.userData.count > 0;
@@ -2523,87 +2501,21 @@
       hideCityLabel();
     }
 
-    function updateModeButtons() {
-      ui.mode.setAttribute("data-mode", layerMode);
-      ui.modeOff.classList.toggle("is-active", layerMode === "off");
-      ui.modeOff.setAttribute("aria-pressed", layerMode === "off" ? "true" : "false");
-      if (ui.modeCities) {
-        var citiesActive = layerMode === "cities";
-        ui.modeCities.classList.toggle("is-active", citiesActive);
-        ui.modeCities.setAttribute("aria-pressed", citiesActive ? "true" : "false");
-      }
-      if (ui.modeAirports) {
-        var airportsActive = layerMode === "airports";
-        ui.modeAirports.classList.toggle("is-active", airportsActive);
-        ui.modeAirports.setAttribute("aria-pressed", airportsActive ? "true" : "false");
-      }
-    }
-
     function setLayerMode(next) {
-      var mode = next === "airports" || next === "off" ? next : "cities";
+      var mode = next === "airports" || next === "both" || next === "off" ? next : "cities";
       if (layerMode === mode) return;
       layerMode = mode;
       selectedCityId = "";
       cityLabelKey = "";
       if (!rhythmClusterSets || !airportClusterSets) prepareRhythmData();
       else rebuildRhythmIndex();
-      updateModeButtons();
+      updateNightLightsButton();
       syncRhythmVisibility();
       renderPresenceDots();
       refreshCityLabel();
       renderCard();
       state.onLayerMode(layerMode);
       wakeRenderer(1400);
-    }
-
-    function onModeCities() {
-      setLayerMode("cities");
-    }
-
-    function onModeAirports() {
-      setLayerMode("airports");
-    }
-
-    function onModeOff() {
-      setLayerMode("off");
-    }
-
-    // Lets the switch thumb be dragged between the three stops.
-    var modeDrag = null;
-    var modeDragEnded = false;
-
-    function onModeDragStart(event) {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      modeDragEnded = false;
-      modeDrag = { id: event.pointerId, x: event.clientX, moved: false };
-    }
-
-    function onModeDragMove(event) {
-      if (!modeDrag || event.pointerId !== modeDrag.id) return;
-      if (!modeDrag.moved && Math.abs(event.clientX - modeDrag.x) < GLOBE_TAP_DRAG_PX) return;
-      modeDrag.moved = true;
-      var stops = [[ui.modeCities, "cities"], [ui.modeOff, "off"], [ui.modeAirports, "airports"]];
-      var mode = "airports";
-      for (var i = 0; i < 2; i++) {
-        if (event.clientX < stops[i][0].getBoundingClientRect().right) {
-          mode = stops[i][1];
-          break;
-        }
-      }
-      setLayerMode(mode);
-    }
-
-    function onModeDragEnd(event) {
-      if (!modeDrag || event.pointerId !== modeDrag.id) return;
-      modeDragEnded = modeDrag.moved;
-      modeDrag = null;
-    }
-
-    function onModeClickCapture(event) {
-      // A drag that ends on its starting button must not select that button again.
-      if (!modeDragEnded || !event.detail) return;
-      modeDragEnded = false;
-      event.stopPropagation();
     }
 
     function refreshCityLabel() {
@@ -2615,7 +2527,7 @@
       if (selectedCityId) {
         if (!rhythmNodeById) prepareRhythmData();
         node = rhythmNodeById[selectedCityId] || null;
-        if (node && node.micro && (!microRhythmVisible || layerMode !== "cities")) node = null;
+        if (node && node.micro && (!microRhythmVisible || (layerMode !== "cities" && layerMode !== "both"))) node = null;
         if (node && layerMode === "airports" && node.airportType !== "large" && node.airportType !== "medium") node = null;
         if (node && layerMode === "cities" && (node.airportType === "large" || node.airportType === "medium")) node = null;
       }
@@ -2636,6 +2548,7 @@
         if (microRhythmVisible) {
           clusters = clusters.concat((rhythmClusterSets.micro && rhythmClusterSets.micro[band]) || []);
         }
+        if (layerMode === "both") clusters = clusters.concat((airportClusterSets && airportClusterSets[band]) || []);
       }
       return { band: band, clusters: clusters };
     }
@@ -2808,6 +2721,269 @@
       if (!renderMonitorRaf) renderMonitorRaf = global.requestAnimationFrame(watchRenderer);
     }
 
+    // ---- Active route overlay ------------------------------------------------
+    var ROUTE_ALTITUDE = 0.0045;
+    var ROUTE_RENDER_ORDER = 4.5;
+    var ROUTE_FLIGHT_COLOR = "#7DD3FC";
+    var ROUTE_FLIGHT_OPACITY = 0.85;
+    var ROUTE_ROAD_COLOR = "#E2E8F0";
+    var ROUTE_ROAD_OPACITY = 0.78;
+    var ROUTE_MARKER_COLOR = "#BAE6FD";
+    var ROUTE_MARKER_OPACITY = 0.9;
+    var ROUTE_MARKER_PX = 3.5;
+    var ROUTE_ARC_MIN = 0.03;
+    var ROUTE_ARC_MAX = 0.22;
+    var ROUTE_ARC_PER_RAD = 0.15;
+    var ROUTE_TUBE_PX = 1.5;
+    var ROUTE_TUBE_RADIAL = 6;
+    var ROUTE_TUBE_MIN_SEGMENTS = 24;
+    var ROUTE_TUBE_MAX_SEGMENTS = 64;
+    var ROUTE_DASH_PX = 5;
+    var ROUTE_GAP_PX = 3.5;
+    var ROUTE_MIN_DASHES = 3;
+    var ROUTE_MAX_CHORD = Math.PI / 180;
+    var ROUTE_MIN_ANGLE = 1e-6;
+    var routeOverlayGroup = null;
+    var routeCtors = null;
+    var routeMaterials = null;
+    var activeRoute = null;
+
+    function routeVector(p) {
+      return globe.camera().position.clone().set(p.x, p.y, p.z);
+    }
+
+    function routeValidPoint(p) {
+      return !!p && typeof p.lat === "number" && typeof p.lng === "number" && isFinite(p.lat) && isFinite(p.lng);
+    }
+
+    function routeArc(from, to) {
+      var a = routeVector(globe.getCoords(from.lat, from.lng, 0)).normalize();
+      var b = routeVector(globe.getCoords(to.lat, to.lng, 0)).normalize();
+      var angle = a.angleTo(b);
+      var sin = Math.sin(angle);
+      return {
+        angle: angle,
+        normal: a.clone().cross(b).normalize(),
+        at: function (t, out) {
+          if (angle < ROUTE_MIN_ANGLE || sin < ROUTE_MIN_ANGLE) return out.lerpVectors(a, b, t).normalize();
+          var wa = Math.sin((1 - t) * angle) / sin;
+          var wb = Math.sin(t * angle) / sin;
+          return out.set(a.x * wa + b.x * wb, a.y * wa + b.y * wb, a.z * wa + b.z * wb).normalize();
+        }
+      };
+    }
+
+    // World units covered by one CSS pixel on the near side of the globe.
+    function routeUnitsPerPixel() {
+      var camera = globe.camera();
+      var canvas = globe.renderer().domElement;
+      var height = Math.max(1, canvas.clientHeight || container.clientHeight || 480);
+      var radius = globeRadiusValue();
+      var dist = Math.max(radius * 0.5, camera.position.length() - radius);
+      return (2 * Math.tan(((camera.fov || 50) * Math.PI) / 360) * dist) / height;
+    }
+
+    function routeMaterial(material, color, opacity) {
+      material.color.set(color);
+      material.transparent = true;
+      material.opacity = opacity;
+      material.depthTest = true;
+      material.depthWrite = false;
+      material.blending = BLEND_NORMAL;
+      material.visible = true;
+      material.needsUpdate = true;
+      return material;
+    }
+
+    function ensureRouteOverlay() {
+      if (routeOverlayGroup) return true;
+      var base = presenceThree();
+      var line = detailLineCtors();
+      var points = ensurePointCtors();
+      var Group = null;
+      globe.scene().traverse(function (obj) {
+        if (!Group && obj.isGroup) Group = obj.constructor;
+      });
+      // Skip globe.gl's own subclasses to reach the plain THREE.Group.
+      while (Group && !Object.prototype.hasOwnProperty.call(Object.getPrototypeOf(Group).prototype || {}, "add")) {
+        Group = Object.getPrototypeOf(Group);
+        if (!Group || !Group.prototype) Group = null;
+      }
+      if (!base || !line || !points || !Group) return false;
+      routeCtors = {
+        Mesh: base.Mesh,
+        LineSegments: line.LineSegments,
+        Points: points.Points,
+        BufferGeometry: base.BufferGeometry,
+        Attribute: base.Attribute
+      };
+      var flight = routeMaterial(makePinMaterial(base, ROUTE_FLIGHT_COLOR, ROUTE_FLIGHT_OPACITY, false), ROUTE_FLIGHT_COLOR, ROUTE_FLIGHT_OPACITY);
+      flight.side = 0;
+      flight.vertexColors = false;
+      flight.toneMapped = false;
+      var road = routeMaterial(new line.LineBasicMaterial(), ROUTE_ROAD_COLOR, ROUTE_ROAD_OPACITY);
+      road.toneMapped = false;
+      var sample = findMapTexture();
+      var texture = sample ? makeRhythmTexture(sample, "rgba(255,255,255,1)", "rgba(255,255,255,1)") : null;
+      var marker = new points.PointsMaterial();
+      if (texture) marker.map = texture;
+      marker.sizeAttenuation = false;
+      marker.toneMapped = false;
+      routeMaterial(marker, ROUTE_MARKER_COLOR, ROUTE_MARKER_OPACITY);
+      routeMaterials = { flight: flight, road: road, marker: marker };
+      routeOverlayGroup = new Group();
+      routeOverlayGroup.name = "routeOverlayGroup";
+      routeOverlayGroup.raycast = noRaycast;
+      globe.scene().add(routeOverlayGroup);
+      return true;
+    }
+
+    function addRouteObject(Ctor, geometry, material, kind) {
+      var obj = new Ctor(geometry, material);
+      obj.renderOrder = ROUTE_RENDER_ORDER;
+      obj.frustumCulled = false;
+      obj.raycast = noRaycast;
+      obj.userData.route = kind;
+      routeOverlayGroup.add(obj);
+      return obj;
+    }
+
+    function routeGeometry(positions) {
+      var geometry = new routeCtors.BufferGeometry();
+      geometry.setAttribute("position", new routeCtors.Attribute(new Float32Array(positions), 3));
+      return geometry;
+    }
+
+    function addRouteFlight(arc, perPixel) {
+      var radius = globeRadiusValue();
+      var base = radius * (1 + ROUTE_ALTITUDE);
+      var height = radius * Math.max(ROUTE_ARC_MIN, Math.min(ROUTE_ARC_MAX, arc.angle * ROUTE_ARC_PER_RAD));
+      var segments = Math.max(ROUTE_TUBE_MIN_SEGMENTS, Math.min(ROUTE_TUBE_MAX_SEGMENTS, Math.round(ROUTE_TUBE_MIN_SEGMENTS + arc.angle * 28)));
+      // globe.gl does not expose THREE.TubeGeometry, so build the same ring layout here.
+      var side = arc.normal;
+      var ring = ROUTE_TUBE_RADIAL;
+      var tube = (ROUTE_TUBE_PX * perPixel) / 2;
+      var center = [], positions = [], indices = [];
+      var i, k;
+      for (i = 0; i <= segments; i++) {
+        var t = i / segments;
+        center.push(arc.at(t, routeVector({ x: 0, y: 0, z: 0 })).multiplyScalar(base + Math.sin(Math.PI * t) * height));
+      }
+      var tangent = routeVector({ x: 0, y: 0, z: 0 });
+      var up = routeVector({ x: 0, y: 0, z: 0 });
+      for (i = 0; i <= segments; i++) {
+        tangent.subVectors(center[Math.min(segments, i + 1)], center[Math.max(0, i - 1)]).normalize();
+        up.crossVectors(side, tangent).normalize();
+        for (k = 0; k < ring; k++) {
+          var angle = (k / ring) * Math.PI * 2;
+          var c = Math.cos(angle) * tube, d = Math.sin(angle) * tube;
+          positions.push(center[i].x + up.x * c + side.x * d, center[i].y + up.y * c + side.y * d, center[i].z + up.z * c + side.z * d);
+          if (i < segments) {
+            var p = i * ring + k, q = i * ring + ((k + 1) % ring);
+            indices.push(p, q, p + ring, q, q + ring, p + ring);
+          }
+        }
+      }
+      var geometry = routeGeometry(positions);
+      geometry.setIndex(indices);
+      addRouteObject(routeCtors.Mesh, geometry, routeMaterials.flight, "flight");
+    }
+
+    function pushRouteDashes(arc, perPixel, out) {
+      var radius = globeRadiusValue() * (1 + ROUTE_ALTITUDE);
+      var lengthPx = (arc.angle * radius) / perPixel;
+      var count = Math.max(ROUTE_MIN_DASHES, Math.round((lengthPx + ROUTE_GAP_PX) / (ROUTE_DASH_PX + ROUTE_GAP_PX)));
+      var unit = 1 / (count * ROUTE_DASH_PX + (count - 1) * ROUTE_GAP_PX);
+      var dash = ROUTE_DASH_PX * unit;
+      var period = (ROUTE_DASH_PX + ROUTE_GAP_PX) * unit;
+      var parts = Math.max(1, Math.ceil((dash * arc.angle) / ROUTE_MAX_CHORD));
+      var v = routeVector({ x: 0, y: 0, z: 0 });
+      for (var i = 0; i < count; i++) {
+        for (var k = 0; k < parts; k++) {
+          for (var e = 0; e < 2; e++) {
+            arc.at(Math.min(1, i * period + (dash * (k + e)) / parts), v).multiplyScalar(radius);
+            out.push(v.x, v.y, v.z);
+          }
+        }
+      }
+    }
+
+    function removeRouteObjects() {
+      if (!routeOverlayGroup) return false;
+      var had = routeOverlayGroup.children.length > 0;
+      while (routeOverlayGroup.children.length) {
+        var obj = routeOverlayGroup.children[0];
+        routeOverlayGroup.remove(obj);
+        obj.geometry.dispose();
+      }
+      return had;
+    }
+
+    function drawActiveRoute() {
+      removeRouteObjects();
+      if (!activeRoute || destroyed || contextLost || !globe || !ensureRouteOverlay()) return;
+      var perPixel = routeUnitsPerPixel();
+      var dashes = [];
+      var markers = [];
+      var seen = {};
+      var addMarker = function (p) {
+        var key = p.lat.toFixed(4) + "," + p.lng.toFixed(4);
+        if (seen[key]) return;
+        seen[key] = true;
+        var pos = globe.getCoords(p.lat, p.lng, ROUTE_ALTITUDE);
+        markers.push(pos.x, pos.y, pos.z);
+      };
+      for (var i = 0; i < activeRoute.length; i++) {
+        var step = activeRoute[i];
+        var arc = routeArc(step.from, step.to);
+        if (step.type === "road") {
+          if (arc.angle > 0) pushRouteDashes(arc, perPixel, dashes);
+        } else {
+          addMarker(step.from);
+          addMarker(step.to);
+          if (arc.angle < ROUTE_MIN_ANGLE) continue;
+          addRouteFlight(arc, perPixel);
+        }
+      }
+      if (dashes.length) addRouteObject(routeCtors.LineSegments, routeGeometry(dashes), routeMaterials.road, "road");
+      if (markers.length) {
+        routeMaterials.marker.size = ROUTE_MARKER_PX * rhythmPixelRatio();
+        addRouteObject(routeCtors.Points, routeGeometry(markers), routeMaterials.marker, "marker");
+      }
+      wakeRenderer(300);
+    }
+
+    function setActiveRoute(steps) {
+      var list = (Array.isArray(steps) ? steps : []).filter(function (s) {
+        return s && (s.type === "road" || s.type === "flight") && routeValidPoint(s.from) && routeValidPoint(s.to);
+      });
+      if (!list.length) return clearActiveRoute();
+      activeRoute = list;
+      try {
+        drawActiveRoute();
+      } catch (err) {
+        clearActiveRoute();
+      }
+    }
+
+    function clearActiveRoute() {
+      activeRoute = null;
+      if (removeRouteObjects()) wakeRenderer(300);
+    }
+
+    function disposeRouteOverlay() {
+      removeRouteObjects();
+      if (routeOverlayGroup && routeOverlayGroup.parent) routeOverlayGroup.parent.remove(routeOverlayGroup);
+      if (routeMaterials) {
+        disposeMaterial(routeMaterials.flight);
+        disposeMaterial(routeMaterials.road);
+        disposeMaterial(routeMaterials.marker);
+      }
+      routeOverlayGroup = null;
+      routeMaterials = null;
+      routeCtors = null;
+    }
+
     function onContextLost(event) {
       if (event && event.preventDefault) event.preventDefault();
       contextLost = true;
@@ -2816,6 +2992,7 @@
       stopRhythmClock();
       disposeDetailBorders(false);
       disposeNightLightsTexture();
+      disposeRouteOverlay();
       if (ui.recover) ui.recover.hidden = false;
     }
 
@@ -2829,6 +3006,7 @@
       }
       if (sceneRevealed) refreshRhythm();
       syncNightLights();
+      drawActiveRoute();
       wakeRenderer(1400);
       scheduleRhythmClock();
     }
@@ -3824,19 +4002,9 @@
     }
 
     function bindUi() {
-      if (ui.modeCities) ui.modeCities.addEventListener("click", onModeCities);
-      if (ui.modeAirports) ui.modeAirports.addEventListener("click", onModeAirports);
-      ui.modeOff.addEventListener("click", onModeOff);
       updateNightLightsButton();
-      ui.lights.addEventListener("click", onNightLightsClick);
-      NIGHT_LIGHTS_EVENTS.forEach(function (type) { ui.lights.addEventListener(type, stopNightLightsEvent, { passive: true }); });
       CREDITS_EVENTS.forEach(function (type) { ui.credit.addEventListener(type, stopCreditsEvent, { passive: true }); });
       ui.credit.addEventListener("click", onCreditsClick);
-      ui.mode.addEventListener("click", onModeClickCapture, true);
-      ui.mode.addEventListener("pointerdown", onModeDragStart);
-      global.addEventListener("pointermove", onModeDragMove);
-      global.addEventListener("pointerup", onModeDragEnd);
-      global.addEventListener("pointercancel", onModeDragEnd);
       if (ui.recoverBtn) ui.recoverBtn.addEventListener("click", onRecoverClick);
       container.addEventListener("pointerdown", onPointerDown, true);
       container.addEventListener("pointermove", onPointerMove, true);
@@ -3846,19 +4014,9 @@
     }
 
     function unbindUi() {
-      if (ui.modeCities) ui.modeCities.removeEventListener("click", onModeCities);
-      if (ui.modeAirports) ui.modeAirports.removeEventListener("click", onModeAirports);
-      ui.modeOff.removeEventListener("click", onModeOff);
-      ui.lights.removeEventListener("click", onNightLightsClick);
-      NIGHT_LIGHTS_EVENTS.forEach(function (type) { ui.lights.removeEventListener(type, stopNightLightsEvent); });
       CREDITS_EVENTS.forEach(function (type) { ui.credit.removeEventListener(type, stopCreditsEvent); });
       ui.credit.removeEventListener("click", onCreditsClick);
       setCreditsOpen(false);
-      ui.mode.removeEventListener("click", onModeClickCapture, true);
-      ui.mode.removeEventListener("pointerdown", onModeDragStart);
-      global.removeEventListener("pointermove", onModeDragMove);
-      global.removeEventListener("pointerup", onModeDragEnd);
-      global.removeEventListener("pointercancel", onModeDragEnd);
       if (ui.recoverBtn) ui.recoverBtn.removeEventListener("click", onRecoverClick);
       ui.stage.removeEventListener("wheel", onGlobeWheel, { capture: true });
       if (hoverResumeTimer) clearTimeout(hoverResumeTimer);
@@ -4100,9 +4258,25 @@
       closeMapUser: function () {
         selectedMapUser = "";
       },
+      setLayerMode: function (mode) {
+        if (destroyed) return;
+        setLayerMode(mode);
+      },
+      setNightLights: function (enabled) {
+        if (destroyed) return;
+        setNightLights(enabled);
+      },
       closePlaceCard: function () {
         if (destroyed) return;
         dismissCityLabel();
+      },
+      setActiveRoute: function (steps) {
+        if (destroyed) return;
+        setActiveRoute(steps);
+      },
+      clearActiveRoute: function () {
+        if (destroyed) return;
+        clearActiveRoute();
       },
       // Read access for separately mounted layers.
       getLayerContext: function () {
@@ -4130,6 +4304,8 @@
         abortDetailBorderLoad();
         disposeDetailBorders(true);
         disposePolygonBatch();
+        disposeRouteOverlay();
+        activeRoute = null;
         cancelRevealWork();
         unbindContextCanvas();
         clearRhythmLayer();

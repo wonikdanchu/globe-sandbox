@@ -10,6 +10,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import AccountPanel from "./AccountPanel";
 import ActivityMenu from "./ActivityMenu";
 import DelayLetterButton from "./DelayLetterButton";
+import LayerMenu, { type LayerControls } from "./LayerMenu";
 import LocateButton from "./LocateButton";
 import styles from "./AuthSheet.module.css";
 
@@ -123,8 +124,10 @@ export default function AuthSheet({
   dotsHidden,
   onDotsHiddenChange,
   onLocate,
+  layers,
   onViewerChange
 }: {
+  layers?: LayerControls | null;
   locationName?: string;
   onLocate?: () => void;
   dotsHidden?: boolean;
@@ -427,7 +430,8 @@ export default function AuthSheet({
 
   return (
     <div className={styles.root}>
-      {onLocate && <LocateButton raised={!!store.profile} onLocate={onLocate} />}
+      {onLocate && <LocateButton raised={!!store.profile} stacked={!!layers} onLocate={onLocate} />}
+      {layers && <LayerMenu raised={!!store.profile} controls={layers} />}
       {store.profile && (
         <ActivityMenu
           key={store.profile.id}
@@ -613,11 +617,6 @@ export default function AuthSheet({
                 </button>
               </div>
             )}
-
-            <p className={styles.credit} lang="en">
-              Night lights: NASA Earth Observatory images by Joshua Stevens, using Suomi NPP VIIRS data from Miguel
-              Román, NASA GSFC
-            </p>
           </div>
         </div>
       )}

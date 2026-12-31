@@ -2,12 +2,21 @@
 
 import styles from "./AuthSheet.module.css";
 
-export default function LocateButton({ raised, onLocate }: { raised: boolean; onLocate: () => void }) {
+export default function LocateButton({
+  raised,
+  stacked = false,
+  onLocate
+}: {
+  raised: boolean;
+  stacked?: boolean;
+  onLocate: () => void;
+}) {
   return (
     <button
       type="button"
       className={`${styles.trigger} ${styles.locate}`}
       data-raised={raised}
+      data-stacked={stacked}
       aria-label="내 위치로 이동"
       title="내 위치로 이동"
       onClick={onLocate}

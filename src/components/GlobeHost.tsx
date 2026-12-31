@@ -8,7 +8,9 @@ import DummyActivityLayer, { type DummyLayerHost } from "./DummyActivityLayer";
 import type { MapLocation } from "@/hooks/useMapUsers";
 import { usePresence, type PresenceDot } from "@/hooks/usePresence";
 import type { MapUserAnchor } from "./MapUserCard";
+import type { LayerControls, LayerMode, LayerState } from "./LayerMenu";
 import { PlaceInfoCardLayer, type PlaceAnchor } from "./PlaceInfoCard";
+import type { RouteStep } from "@/lib/routeEstimate";
 
 type GlobeHandle = DummyLayerHost & {
   destroy: () => void;
@@ -16,6 +18,10 @@ type GlobeHandle = DummyLayerHost & {
   setMapUsers?: (users: MapUserLabel[]) => void;
   closeMapUser?: () => void;
   closePlaceCard?: () => void;
+  setActiveRoute?: (steps: RouteStep[]) => void;
+  clearActiveRoute?: () => void;
+  setLayerMode?: (mode: LayerMode) => void;
+  setNightLights?: (on: boolean) => void;
   focusSelf?: (lat: number, lng: number, countryCode: string) => void;
 };
 
@@ -32,6 +38,7 @@ type GlobeNebulaApi = {
       onLayerMode?: (mode: "cities" | "off" | "airports") => void;
       onSelectMapUser?: (anchor: MapUserAnchor | null) => void;
       onPlaceCard?: (anchor: PlaceAnchor | null) => void;
+      onLayersChange?: (state: LayerState) => void;
     }
   ) => GlobeHandle;
 };
@@ -76,8 +83,10 @@ export default function GlobeHost({
   mapUserOpen,
   onSelectMapUser,
   onSelfLocation,
-  locateRef
+  locateRef,
+  onLayersChange
 }: {
+  onLayersChange: (controls: LayerControls | null) => void;
   locateRef: RefObject<(() => void) | null>;
   activity: ActivityType | "hidden";
   mapUsers: MapUserLabel[];
@@ -93,7 +102,17 @@ export default function GlobeHost({
   const mapUsersRef = useRef<MapUserLabel[]>(mapUsers);
   const selectRef = useRef(onSelectMapUser);
   const placeCardRef = useRef<((anchor: PlaceAnchor | null) => void) | null>(null);
-  const dismissPlaceCard = useCallback(() => globeRef.current?.closePlaceCard?.(), []);
+  const routeAnchorRef = useRef<PlaceAnchor | null>(null);
+  const dismissPlaceCard = useCallback(() => {
+    routeAnchorRef.current = null;
+    globeRef.current?.clearActiveRoute?.();
+    globeRef.current?.closePlaceCard?.();
+  }, []);
+  const showRoute = useCallback((anchor: PlaceAnchor, steps: RouteStep[] | null) => {
+    if (anchor !== routeAnchorRef.current) return;
+    if (steps?.length) globeRef.current?.setActiveRoute?.(steps);
+    else globeRef.current?.clearActiveRoute?.();
+  }, []);
 
   dotsRef.current = dots;
   mapUsersRef.current = mapUsers;
@@ -145,7 +164,17 @@ export default function GlobeHost({
           console.log("onSelectPin", pin);
         },
         onSelectMapUser: (anchor) => selectRef.current(anchor),
-        onPlaceCard: (anchor) => placeCardRef.current?.(anchor)
+        onPlaceCard: (anchor) => {
+          routeAnchorRef.current = anchor;
+          globeRef.current?.clearActiveRoute?.();
+          placeCardRef.current?.(anchor);
+        },
+        onLayersChange: (state) =>
+          onLayersChange({
+            ...state,
+            setMode: (mode) => globeRef.current?.setLayerMode?.(mode),
+            setLights: (on) => globeRef.current?.setNightLights?.(on)
+          })
       });
       globeRef.current = instance;
       if (ENABLE_DUMMY_DOTS) setLayerHost(instance);
@@ -159,6 +188,7 @@ export default function GlobeHost({
 
     return () => {
       cancelled = true;
+      routeAnchorRef.current = null;
       if (instance) {
         instance.destroy();
         instance = null;
@@ -166,8 +196,9 @@ export default function GlobeHost({
       if (globeRef.current) globeRef.current = null;
       setLayerHost(null);
       placeCardRef.current?.(null);
+      onLayersChange(null);
     };
-  }, []);
+  }, [onLayersChange]);
 
   useEffect(() => {
     globeRef.current?.setPresenceDots?.(dots);
@@ -211,7 +242,7 @@ export default function GlobeHost({
   return (
     <>
       <div id="ilc-globe-host" ref={hostRef} />
-      <PlaceInfoCardLayer showRef={placeCardRef} self={selfLocation} onDismiss={dismissPlaceCard} />
+      <PlaceInfoCardLayer showRef={placeCardRef} self={selfLocation} onDismiss={dismissPlaceCard} onRoute={showRoute} />
       {ENABLE_DUMMY_DOTS && layerHost && <DummyActivityLayer host={layerHost} activity={activity} />}
     </>
   );

@@ -7,6 +7,7 @@ import type { MapUser } from "@/lib/supabase/mapUsers";
 import { formatLocation, formatMapUserLocation } from "@/lib/worldCountries";
 import AuthSheet from "./AuthSheet";
 import GlobeHost, { type MapUserLabel } from "./GlobeHost";
+import type { LayerControls } from "./LayerMenu";
 import MapUserCard, { type MapUserAnchor } from "./MapUserCard";
 
 export default function GlobeApp() {
@@ -36,6 +37,7 @@ export default function GlobeApp() {
 
   const selected = anchor ? users.find((user) => user.handle === anchor.handle) : undefined;
   const close = useCallback(() => setAnchor(null), []);
+  const [layers, setLayers] = useState<LayerControls | null>(null);
   const locateRef = useRef<(() => void) | null>(null);
   const locate = useCallback(() => locateRef.current?.(), []);
 
@@ -48,6 +50,7 @@ export default function GlobeApp() {
         onSelectMapUser={setAnchor}
         onSelfLocation={setLocation}
         locateRef={locateRef}
+        onLayersChange={setLayers}
       />
       {anchor && selected && (
         <MapUserCard user={selected} anchor={anchor} locationName={formatMapUserLocation(selected)} onClose={close} />
@@ -57,6 +60,7 @@ export default function GlobeApp() {
         dotsHidden={dotsHidden}
         onDotsHiddenChange={ENABLE_DUMMY_DOTS ? setDotsHidden : undefined}
         onLocate={location ? locate : undefined}
+        layers={layers}
         onViewerChange={setViewer}
       />
     </>

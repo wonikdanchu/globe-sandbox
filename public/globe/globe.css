@@ -289,135 +289,10 @@
   display: none;
 }
 
-.ilc-globe-root .ilc-globe-mode {
-  pointer-events: auto;
-  position: absolute;
-  left: calc(12px + env(safe-area-inset-left, 0px));
-  bottom: calc(var(--ilc-mode-bottom, 12px) + env(safe-area-inset-bottom, 0px));
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--ilc-globe-line);
-  border-radius: 999px;
-  background: var(--ilc-globe-panel);
-  z-index: 6;
-  touch-action: none;
-}
-
-.ilc-globe-root .ilc-globe-mode-thumb {
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 40px;
-  height: 26px;
-  border-radius: 999px;
-  background: rgba(34, 245, 126, 0.16);
-  pointer-events: none;
-  transition: transform 0.16s ease, background 0.16s ease;
-}
-
-.ilc-globe-root .ilc-globe-mode[data-mode="off"] .ilc-globe-mode-thumb {
-  transform: translateX(40px);
-  background: rgba(226, 232, 240, 0.14);
-}
-
-.ilc-globe-root .ilc-globe-mode[data-mode="airports"] .ilc-globe-mode-thumb {
-  transform: translateX(80px);
-}
-
-.ilc-globe-root .ilc-globe-mode-btn {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  border: 0;
-  background: transparent;
-  color: var(--ilc-globe-muted);
-  width: 40px;
-  white-space: nowrap;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.ilc-globe-root .ilc-globe-mode-btn.is-active {
-  color: var(--ilc-globe-text);
-}
-
-.ilc-globe-root .ilc-globe-mode-off {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ilc-globe-root .ilc-globe-mode-off svg {
-  display: block;
-  flex: none;
-  pointer-events: none;
-}
-
-/* 126px is the width of the mode switch (3 x 40px + padding + border). */
-.ilc-globe-root .ilc-globe-lights {
-  appearance: none;
-  -webkit-appearance: none;
-  pointer-events: auto;
-  position: absolute;
-  left: calc(12px + 126px + 8px + env(safe-area-inset-left, 0px));
-  bottom: calc(var(--ilc-mode-bottom, 12px) + env(safe-area-inset-bottom, 0px));
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 32px;
-  padding: 0 11px 0 9px;
-  border: 1px solid var(--ilc-globe-line);
-  border-radius: 999px;
-  background: var(--ilc-globe-panel);
-  color: var(--ilc-globe-muted);
-  font-size: 11px;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  z-index: 6;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.ilc-globe-root .ilc-globe-lights svg {
-  display: block;
-  flex: none;
-  pointer-events: none;
-}
-
-.ilc-globe-root .ilc-globe-lights[aria-pressed="true"] {
-  border-color: rgba(34, 245, 126, 0.45);
-  background: linear-gradient(rgba(34, 245, 126, 0.16), rgba(34, 245, 126, 0.16)), var(--ilc-globe-panel);
-  color: var(--ilc-globe-text);
-}
-
-.ilc-globe-root .ilc-globe-lights[aria-pressed="true"] svg {
-  color: #4ade80;
-}
-
-.ilc-globe-root .ilc-globe-lights[aria-disabled="true"] {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.ilc-globe-root .ilc-globe-lights:focus-visible {
-  outline: 2px solid rgba(226, 232, 240, 0.6);
-  outline-offset: 2px;
-}
-
-/* Sits right of the lights button, on the same row as the mode switch. */
 .ilc-globe-root .ilc-globe-credit {
-  --credit-offset: 200px;
   position: absolute;
-  left: calc(12px + var(--credit-offset) + env(safe-area-inset-left, 0px));
-  bottom: calc(var(--ilc-mode-bottom, 12px) - 2px + env(safe-area-inset-bottom, 0px));
+  left: calc(7px + env(safe-area-inset-left, 0px));
+  bottom: calc(var(--ilc-mode-bottom, 12px) - 5px + env(safe-area-inset-bottom, 0px));
   z-index: 7;
 }
 
@@ -467,12 +342,11 @@
   }
 }
 
-/* Aligned with the left edge of the row so it fits on narrow screens. */
 .ilc-globe-root .ilc-globe-credit-detail {
   pointer-events: auto;
   position: absolute;
-  left: calc(-1 * var(--credit-offset));
-  bottom: calc(100% + 6px);
+  left: 5px;
+  bottom: calc(100% + 4px);
   width: 280px;
   max-width: min(300px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   max-height: calc(100dvh - var(--ilc-mode-bottom, 12px) - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));

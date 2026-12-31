@@ -4,6 +4,8 @@ const staticCache = "public, max-age=86400, stale-while-revalidate=604800";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The bottom corners hold the globe controls.
+  devIndicators: { position: "top-left" },
   async headers() {
     return [
       {

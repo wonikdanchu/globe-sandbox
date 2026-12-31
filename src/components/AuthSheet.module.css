@@ -446,6 +446,24 @@
   bottom: calc(112px + env(safe-area-inset-bottom, 0px));
 }
 
+/* The layer menu takes the locate button's old slot and pushes it up one. */
+.layers[data-raised="true"] {
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+}
+
+.locate[data-stacked="true"] {
+  bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+}
+
+.locate[data-raised="true"][data-stacked="true"] {
+  bottom: calc(162px + env(safe-area-inset-bottom, 0px));
+}
+
+.menuItem[role="menuitemcheckbox"][aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .activityBtn {
   position: static;
 }
@@ -794,15 +812,6 @@
   .link:hover:not(:disabled) {
     color: var(--auth-text);
   }
-}
-
-.credit {
-  margin: 16px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--auth-line);
-  color: var(--auth-muted);
-  font-size: 10px;
-  line-height: 1.45;
 }
 
 /* Keep the sheet above the on-screen keyboard on phones. */

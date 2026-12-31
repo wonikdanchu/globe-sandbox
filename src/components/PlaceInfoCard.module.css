@@ -132,3 +132,170 @@
   color: rgba(226, 232, 240, 0.56);
   font-size: 10px;
 }
+
+.route {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(226, 232, 240, 0.12);
+}
+
+/* Card max width minus padding and border, so the timeline has a stable width. */
+.route[data-open] {
+  width: calc(min(320px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) - 26px);
+}
+
+.routeToggle {
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 26px;
+  margin-bottom: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #e8eef4;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.routeToggle:focus-visible {
+  outline: 2px solid rgba(226, 232, 240, 0.6);
+  outline-offset: 2px;
+}
+
+.routeSummary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.chevron {
+  flex: none;
+  color: rgba(226, 232, 240, 0.64);
+}
+
+.routeToggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.routeEmpty {
+  margin: 2px 0 0;
+  color: rgba(226, 232, 240, 0.56);
+}
+
+.timeline {
+  max-height: min(300px, 42vh);
+  max-height: min(300px, 42dvh);
+  margin-top: 8px;
+  padding-right: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.timeline::-webkit-scrollbar {
+  display: none;
+}
+
+.timeline[hidden] {
+  display: none;
+}
+
+.timeline p {
+  margin: 0;
+}
+
+.timelineHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.steps {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 9px;
+}
+
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  bottom: -1px;
+  left: 5.5px;
+  width: 1px;
+  background: rgba(226, 232, 240, 0.2);
+}
+
+.stepIcon {
+  flex: none;
+  margin-top: 3px;
+  color: rgba(226, 232, 240, 0.6);
+}
+
+.stepIcon[data-type="flight"] {
+  color: #7dd3a8;
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepMain {
+  color: rgba(226, 232, 240, 0.88);
+}
+
+.stepSub {
+  color: rgba(226, 232, 240, 0.52);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.stepTime {
+  flex: none;
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.routeNote {
+  padding-bottom: 4px;
+  color: rgba(253, 224, 171, 0.78);
+  font-size: 10.5px;
+}
+
+.arrival {
+  padding-top: 7px;
+  border-top: 1px solid rgba(226, 232, 240, 0.08);
+  color: rgba(226, 232, 240, 0.8);
+  font-size: 11px;
+}

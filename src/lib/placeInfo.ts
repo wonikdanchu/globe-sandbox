@@ -167,6 +167,12 @@ export function formatDistance(km: number): string {
 // 동쪽으로 가는 중위도 구간은 더 빠르게, 서쪽은 더 느리게 계산합니다.
 export function formatFlightTime(distanceKm: number, from: LatLng, to: LatLng): string {
   if (distanceKm < 150) return "";
+  const hours = 0.65 + flightAirHours(distanceKm, from, to);
+  return `비행 약 ${duration(Math.round((hours * 60) / 15) * 15)}`;
+}
+
+/** Airborne hours from the distance and wind model, without ground overhead. */
+export function flightAirHours(distanceKm: number, from: LatLng, to: LatLng): number {
   const t = Math.min(1, Math.max(0, (distanceKm - 1200) / 5800));
   const baseSpeedKmh = 710 + 135 * t;
 
@@ -180,8 +186,7 @@ export function formatFlightTime(distanceKm: number, from: LatLng, to: LatLng): 
   const windBoostKmh = 75 * eastRatio * latBand;
   const effectiveSpeedKmh = baseSpeedKmh + windBoostKmh;
 
-  const hours = 0.65 + distanceKm / effectiveSpeedKmh;
-  return `비행 약 ${duration(Math.round((hours * 60) / 15) * 15)}`;
+  return distanceKm / effectiveSpeedKmh;
 }
 
 export function isAirport(node: PlaceNode): boolean {
