@@ -17,6 +17,23 @@
   var MAP_USER_HIT_PX = 14;
   var START_GEO_TIMEOUT_MS = 1400;
   var NIGHT_RADIUS_SCALE = 1.004;
+  // Night lights composited into the day/night shader. Colors are in sRGB 0-1.
+  var NIGHT_LIGHTS_TEXTURE = "./textures/earth-lights-2k.jpg";
+  var NIGHT_LIGHTS_STORAGE_KEY = "globe-sandbox:night-lights";
+  var DEFAULT_NIGHT_LIGHTS_ENABLED = true;
+  var LIGHTS_NOISE_LOW = 0.03; // Removes faint JPEG noise over dark areas.
+  var LIGHTS_NOISE_HIGH = 0.14;
+  var LIGHTS_GAMMA = 0.72; // Below 1 lifts small towns and roads.
+  var LIGHTS_INTENSITY = 1.35;
+  var LIGHTS_MAX_ADD = 0.95;
+  var LIGHTS_HALO_BIAS = 3.2; // Mipmap LOD bias for the soft glow.
+  var LIGHTS_HALO_STRENGTH = 0.45; // 0 turns the glow off.
+  var LIGHTS_HALO_NOISE = [0.025, 0.18];
+  var LIGHTS_HALO_GAMMA = 0.85;
+  var LIGHTS_COLOR_LOW = [1.0, 0.56, 0.20];
+  var LIGHTS_COLOR_HIGH = [1.0, 0.92, 0.72];
+  var LIGHTS_RAMP = [0.25, 0.82];
+  var NIGHT_LIGHTS_TERMINATOR = [-0.12, 0.05]; // ndotl range from full night to off.
   var RHYTHM_ACTIVE = "#22F57E";
   var RHYTHM_TRANSITION = "#1CD970";
   var RHYTHM_QUIET = "#14A858";
@@ -209,6 +226,29 @@
     });
   }
 
+  function readNightLightsPref() {
+    try {
+      var saved = global.localStorage.getItem(NIGHT_LIGHTS_STORAGE_KEY);
+      if (saved === "1") return true;
+      if (saved === "0") return false;
+    } catch (err) {}
+    return DEFAULT_NIGHT_LIGHTS_ENABLED;
+  }
+
+  function writeNightLightsPref(enabled) {
+    try {
+      global.localStorage.setItem(NIGHT_LIGHTS_STORAGE_KEY, enabled ? "1" : "0");
+    } catch (err) {}
+  }
+
+  function glslFloat(value) {
+    return Number(value).toFixed(4);
+  }
+
+  function glslList(values) {
+    return values.map(glslFloat).join(", ");
+  }
+
   function probeTexture(preferredUrl, signal) {
     var url = preferredUrl || DEFAULT_TEXTURE;
     return loadTextureImage(url, signal).then(function (okUrl) {
@@ -343,6 +383,28 @@
           "</button>" +
           '<button type="button" class="ilc-globe-mode-btn" data-ilc-mode-airports="1" aria-pressed="false">공항</button>' +
         "</div>" +
+        '<button type="button" class="ilc-globe-lights" data-ilc-lights="1" aria-pressed="false" aria-label="야간 불빛 표시 전환">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>' +
+          "</svg>" +
+          "<span>불빛</span>" +
+        "</button>" +
+        '<div class="ilc-globe-credit" data-ilc-credit="1">' +
+          '<button type="button" class="ilc-globe-credit-btn" data-ilc-credit-btn="1" aria-label="데이터 출처 정보" title="데이터 출처 정보" aria-expanded="false" aria-controls="ilc-globe-credit-detail">' +
+            '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">' +
+              '<circle cx="13" cy="13" r="12.25"/><path d="M13 12v6.5"/><circle cx="13" cy="8.3" r="0.5" fill="currentColor"/>' +
+            "</svg>" +
+          "</button>" +
+          '<div class="ilc-globe-credit-detail" id="ilc-globe-credit-detail" data-ilc-credit-detail="1" role="region" aria-label="데이터 출처" hidden>' +
+            '<p class="ilc-globe-credit-title">데이터 출처</p>' +
+            "<ul>" +
+              '<li lang="en"><strong>Night lights: NASA Earth Observatory / VIIRS</strong><br>Night lights: NASA Earth Observatory images by Joshua Stevens, using Suomi NPP VIIRS data from Miguel Román, NASA GSFC</li>' +
+              '<li><strong>도시</strong> <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> (CC BY 4.0)</li>' +
+              '<li><strong>공항</strong> <a href="https://ourairports.com/data/" target="_blank" rel="noopener noreferrer">OurAirports</a> (Public Domain)</li>' +
+              '<li><strong>국경선</strong> <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> (Public Domain)</li>' +
+            "</ul>" +
+          "</div>" +
+        "</div>" +
         '<div class="ilc-globe-recover" data-ilc-recover="1" hidden>' +
           '<p>그래픽 연결이 잠시 끊겼습니다.</p>' +
           '<button type="button" class="ilc-globe-map-btn" data-ilc-recover-btn="1">다시 불러오기</button>' +
@@ -366,6 +428,10 @@
       modeOff: root.querySelector("[data-ilc-mode-off]"),
       modeCities: root.querySelector("[data-ilc-mode-cities]"),
       modeAirports: root.querySelector("[data-ilc-mode-airports]"),
+      lights: root.querySelector("[data-ilc-lights]"),
+      credit: root.querySelector("[data-ilc-credit]"),
+      creditBtn: root.querySelector("[data-ilc-credit-btn]"),
+      creditDetail: root.querySelector("[data-ilc-credit-detail]"),
       recover: root.querySelector("[data-ilc-recover]"),
       recoverBtn: root.querySelector("[data-ilc-recover-btn]"),
       card: root.querySelector("[data-ilc-card]"),
@@ -454,6 +520,10 @@
     var rhythmLayerReady = false;
     var nightMesh = null;
     var nightUniforms = null;
+    var nightLightsOn = readNightLightsPref();
+    var nightLightsState = "idle"; // idle | loading | ready | failed
+    var nightLightsImage = null;
+    var nightLightsTexture = null;
     var rhythmTimer = null;
     var rhythmMinute = "";
     var rhythmCache = {};
@@ -1711,16 +1781,25 @@
       var sunValue = new earth.position.constructor(1, 0, 0);
       nightUniforms = {
         sunDirection: { value: sunValue },
-        nightOpacity: { value: 1 }
+        nightOpacity: { value: 1 },
+        lightsMap: { value: null },
+        lightsEnabled: { value: nightLightsOn ? 1 : 0 },
+        hasLightsTex: { value: 0 },
+        lightsIntensity: { value: LIGHTS_INTENSITY }
       };
+      var lightsUniforms = nightUniforms;
       material.onBeforeCompile = function (shader) {
         shader.uniforms.uSunDirection = nightUniforms.sunDirection;
         shader.uniforms.uNightOpacity = nightUniforms.nightOpacity;
+        shader.uniforms.uLightsMap = lightsUniforms.lightsMap;
+        shader.uniforms.uLightsEnabled = lightsUniforms.lightsEnabled;
+        shader.uniforms.uHasLightsTex = lightsUniforms.hasLightsTex;
+        shader.uniforms.uLightsIntensity = lightsUniforms.lightsIntensity;
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", "#include <common>\nvarying highp vec3 vNightWorldNormal;\nvarying highp vec3 vNightWorldPos;")
           .replace("#include <begin_vertex>", "#include <begin_vertex>\nvNightWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvNightWorldNormal = normalize(vNightWorldPos);");
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", "#include <common>\nvarying highp vec3 vNightWorldNormal;\nvarying highp vec3 vNightWorldPos;\nuniform vec3 uSunDirection;\nuniform float uNightOpacity;")
+          .replace("#include <common>", "#include <common>\nvarying highp vec3 vNightWorldNormal;\nvarying highp vec3 vNightWorldPos;\nuniform vec3 uSunDirection;\nuniform float uNightOpacity;\nuniform sampler2D uLightsMap;\nuniform float uLightsEnabled;\nuniform float uHasLightsTex;\nuniform float uLightsIntensity;")
           .replace("#include <dithering_fragment>", [
             "float nightNdotL = dot(normalize(vNightWorldNormal), normalize(uSunDirection));",
             "float nightAmt = 1.0 - smoothstep(-0.16, 0.2, nightNdotL);",
@@ -1738,18 +1817,161 @@
             "float fresnel = pow(1.0 - max(dot(normalize(vNightWorldNormal), viewDir), 0.0), 3.6);",
             "float dayRim = mix(0.46, 1.0, smoothstep(-0.08, 0.38, nightNdotL));",
             "graded += vec3(0.20, 0.46, 0.60) * fresnel * 0.22 * dayRim;",
+            "#ifdef USE_MAP",
+            "if (uLightsEnabled > 0.5 && uHasLightsTex > 0.5) {",
+            "  float nightMask = 1.0 - smoothstep(" + NIGHT_LIGHTS_TERMINATOR.map(glslFloat).join(", ") + ", nightNdotL);",
+            // Work in sRGB like the source image, then return to the space of `graded`.
+            "  vec3 lightsLin = max(texture2D(uLightsMap, vMapUv).rgb, vec3(0.0));",
+            "  vec3 rawLights = mix(lightsLin * 12.92, 1.055 * pow(lightsLin, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), lightsLin));",
+            "  float lightsLum = max(rawLights.r, max(rawLights.g, rawLights.b));",
+            "  float cleaned = smoothstep(" + glslList([LIGHTS_NOISE_LOW, LIGHTS_NOISE_HIGH]) + ", lightsLum);",
+            "  float core = pow(max(lightsLum, 0.0), " + glslFloat(LIGHTS_GAMMA) + ") * cleaned;",
+            "  vec3 lightsLow = vec3(" + glslList(LIGHTS_COLOR_LOW) + ");",
+            "  vec3 rampColor = mix(lightsLow, vec3(" + glslList(LIGHTS_COLOR_HIGH) + "), smoothstep(" + glslList(LIGHTS_RAMP) + ", lightsLum));",
+            "  vec3 directLights = rampColor * core * uLightsIntensity;",
+            "  vec3 haloLin = max(texture2D(uLightsMap, vMapUv, " + glslFloat(LIGHTS_HALO_BIAS) + ").rgb, vec3(0.0));",
+            "  vec3 rawHalo = mix(haloLin * 12.92, 1.055 * pow(haloLin, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), haloLin));",
+            "  float haloLum = max(rawHalo.r, max(rawHalo.g, rawHalo.b));",
+            "  float haloMask = smoothstep(" + glslList(LIGHTS_HALO_NOISE) + ", haloLum);",
+            "  vec3 halo = lightsLow * pow(max(haloLum, 0.0), " + glslFloat(LIGHTS_HALO_GAMMA) + ") * haloMask * " + glslFloat(LIGHTS_HALO_STRENGTH) + ";",
+            "  vec3 combined = min(directLights + halo, vec3(" + glslFloat(LIGHTS_MAX_ADD) + ")) * nightMask;",
+            "  combined = mix(combined / 12.92, pow((combined + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), combined));",
+            "  graded = clamp(graded + linearToOutputTexel(vec4(combined, 1.0)).rgb, 0.0, 1.0);",
+            "}",
+            "#endif",
             "float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);",
             "graded += (dither - 0.5) * (1.5 / 255.0);",
             "gl_FragColor.rgb = graded;",
             "#include <dithering_fragment>"
           ].join("\n"));
       };
-      material.customProgramCacheKey = function () { return "ilc-radio-ocean-land-night"; };
+      material.customProgramCacheKey = function () { return "ilc-radio-ocean-land-night-lights-2"; };
       material.needsUpdate = true;
       earth.renderOrder = 0;
       nightMesh = earth;
       updateNightLayer(new Date());
+      syncNightLights();
     }
+
+    function updateNightLightsButton() {
+      var failed = nightLightsState === "failed";
+      var on = nightLightsOn && !failed;
+      ui.lights.setAttribute("aria-pressed", on ? "true" : "false");
+      ui.lights.setAttribute("aria-disabled", failed ? "true" : "false");
+      ui.lights.title = failed ? "야간 불빛 이미지를 불러올 수 없습니다" : "야간 불빛 " + (on ? "끄기" : "켜기");
+    }
+
+    // Outside listeners exist only while the credits popup is open.
+    function setCreditsOpen(open) {
+      ui.creditDetail.hidden = !open;
+      ui.creditBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        document.addEventListener("pointerdown", onCreditsOutside, true);
+        document.addEventListener("keydown", onCreditsOutside);
+      } else {
+        document.removeEventListener("pointerdown", onCreditsOutside, true);
+        document.removeEventListener("keydown", onCreditsOutside);
+      }
+    }
+
+    function onCreditsClick(event) {
+      event.stopPropagation();
+      if (ui.creditBtn.contains(event.target)) setCreditsOpen(ui.creditDetail.hidden);
+    }
+
+    // Only closes the popup; the event still reaches whatever was pressed.
+    function onCreditsOutside(event) {
+      if (event.type === "keydown") {
+        if (event.key !== "Escape") return;
+        if (ui.creditDetail.contains(document.activeElement)) ui.creditBtn.focus();
+      } else if (ui.credit.contains(event.target)) return;
+      setCreditsOpen(false);
+    }
+
+    function stopCreditsEvent(event) {
+      event.stopPropagation();
+    }
+
+    var CREDITS_EVENTS = ["pointerdown", "pointermove", "pointerup", "mousedown", "touchstart", "touchmove", "touchend", "dblclick", "wheel"];
+
+    function failNightLights() {
+      nightLightsState = "failed";
+      nightLightsImage = null;
+      disposeNightLightsTexture();
+      updateNightLightsButton();
+    }
+
+    function loadNightLights() {
+      nightLightsState = "loading";
+      var img = new Image();
+      nightLightsImage = img;
+      img.onload = function () {
+        img.onload = img.onerror = null;
+        if (destroyed) return;
+        nightLightsState = "ready";
+        syncNightLights();
+      };
+      img.onerror = function () {
+        img.onload = img.onerror = null;
+        if (!destroyed) failNightLights();
+      };
+      img.src = NIGHT_LIGHTS_TEXTURE;
+    }
+
+    function createNightLightsTexture(sample) {
+      var texture = new sample.constructor(nightLightsImage);
+      ["colorSpace", "flipY", "wrapS", "wrapT", "minFilter", "magFilter", "generateMipmaps", "anisotropy"].forEach(function (key) {
+        if (sample[key] !== undefined) texture[key] = sample[key];
+      });
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    function disposeNightLightsTexture() {
+      if (nightUniforms) {
+        nightUniforms.hasLightsTex.value = 0;
+        nightUniforms.lightsMap.value = null;
+      }
+      if (nightLightsTexture) {
+        nightLightsTexture.dispose();
+        nightLightsTexture = null;
+      }
+    }
+
+    function syncNightLights() {
+      updateNightLightsButton();
+      if (destroyed || contextLost || !nightUniforms || !nightMesh) return;
+      nightUniforms.lightsEnabled.value = nightLightsOn ? 1 : 0;
+      if (nightLightsOn) {
+        if (nightLightsState === "idle") loadNightLights();
+        else if (nightLightsState === "ready" && !nightLightsTexture) {
+          try {
+            nightLightsTexture = createNightLightsTexture(nightMesh.material.map);
+          } catch (err) {
+            failNightLights();
+            return;
+          }
+          nightUniforms.lightsMap.value = nightLightsTexture;
+          nightUniforms.hasLightsTex.value = 1;
+        }
+      }
+      // The renderer idles when the globe is still; this draws the change right away.
+      wakeRenderer(300);
+    }
+
+    function onNightLightsClick(event) {
+      event.stopPropagation();
+      if (nightLightsState === "failed") return;
+      nightLightsOn = !nightLightsOn;
+      writeNightLightsPref(nightLightsOn);
+      syncNightLights();
+    }
+
+    function stopNightLightsEvent(event) {
+      event.stopPropagation();
+    }
+
+    var NIGHT_LIGHTS_EVENTS = ["pointerdown", "pointermove", "pointerup", "touchstart", "touchmove", "touchend", "dblclick", "wheel"];
 
     function updateNightLayer(date) {
       if (!nightUniforms || !globe || typeof globe.getCoords !== "function") return;
@@ -2593,6 +2815,7 @@
       pauseGlobeRenderer();
       stopRhythmClock();
       disposeDetailBorders(false);
+      disposeNightLightsTexture();
       if (ui.recover) ui.recover.hidden = false;
     }
 
@@ -2605,6 +2828,7 @@
         syncDetailBorders();
       }
       if (sceneRevealed) refreshRhythm();
+      syncNightLights();
       wakeRenderer(1400);
       scheduleRhythmClock();
     }
@@ -2694,6 +2918,9 @@
       rhythmParticleProbe = false;
       rhythmLayerReady = false;
       internetGroup = null;
+      disposeNightLightsTexture();
+      if (nightLightsImage) nightLightsImage.onload = nightLightsImage.onerror = null;
+      nightLightsImage = null;
       nightMesh = null;
       nightUniforms = null;
       if (rhythmMaterials) {
@@ -3600,6 +3827,11 @@
       if (ui.modeCities) ui.modeCities.addEventListener("click", onModeCities);
       if (ui.modeAirports) ui.modeAirports.addEventListener("click", onModeAirports);
       ui.modeOff.addEventListener("click", onModeOff);
+      updateNightLightsButton();
+      ui.lights.addEventListener("click", onNightLightsClick);
+      NIGHT_LIGHTS_EVENTS.forEach(function (type) { ui.lights.addEventListener(type, stopNightLightsEvent, { passive: true }); });
+      CREDITS_EVENTS.forEach(function (type) { ui.credit.addEventListener(type, stopCreditsEvent, { passive: true }); });
+      ui.credit.addEventListener("click", onCreditsClick);
       ui.mode.addEventListener("click", onModeClickCapture, true);
       ui.mode.addEventListener("pointerdown", onModeDragStart);
       global.addEventListener("pointermove", onModeDragMove);
@@ -3617,6 +3849,11 @@
       if (ui.modeCities) ui.modeCities.removeEventListener("click", onModeCities);
       if (ui.modeAirports) ui.modeAirports.removeEventListener("click", onModeAirports);
       ui.modeOff.removeEventListener("click", onModeOff);
+      ui.lights.removeEventListener("click", onNightLightsClick);
+      NIGHT_LIGHTS_EVENTS.forEach(function (type) { ui.lights.removeEventListener(type, stopNightLightsEvent); });
+      CREDITS_EVENTS.forEach(function (type) { ui.credit.removeEventListener(type, stopCreditsEvent); });
+      ui.credit.removeEventListener("click", onCreditsClick);
+      setCreditsOpen(false);
       ui.mode.removeEventListener("click", onModeClickCapture, true);
       ui.mode.removeEventListener("pointerdown", onModeDragStart);
       global.removeEventListener("pointermove", onModeDragMove);

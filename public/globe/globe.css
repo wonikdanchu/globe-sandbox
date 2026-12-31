@@ -359,6 +359,171 @@
   pointer-events: none;
 }
 
+/* 126px is the width of the mode switch (3 x 40px + padding + border). */
+.ilc-globe-root .ilc-globe-lights {
+  appearance: none;
+  -webkit-appearance: none;
+  pointer-events: auto;
+  position: absolute;
+  left: calc(12px + 126px + 8px + env(safe-area-inset-left, 0px));
+  bottom: calc(var(--ilc-mode-bottom, 12px) + env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--ilc-globe-line);
+  border-radius: 999px;
+  background: var(--ilc-globe-panel);
+  color: var(--ilc-globe-muted);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 6;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ilc-globe-root .ilc-globe-lights svg {
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+
+.ilc-globe-root .ilc-globe-lights[aria-pressed="true"] {
+  border-color: rgba(34, 245, 126, 0.45);
+  background: linear-gradient(rgba(34, 245, 126, 0.16), rgba(34, 245, 126, 0.16)), var(--ilc-globe-panel);
+  color: var(--ilc-globe-text);
+}
+
+.ilc-globe-root .ilc-globe-lights[aria-pressed="true"] svg {
+  color: #4ade80;
+}
+
+.ilc-globe-root .ilc-globe-lights[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ilc-globe-root .ilc-globe-lights:focus-visible {
+  outline: 2px solid rgba(226, 232, 240, 0.6);
+  outline-offset: 2px;
+}
+
+/* Sits right of the lights button, on the same row as the mode switch. */
+.ilc-globe-root .ilc-globe-credit {
+  --credit-offset: 200px;
+  position: absolute;
+  left: calc(12px + var(--credit-offset) + env(safe-area-inset-left, 0px));
+  bottom: calc(var(--ilc-mode-bottom, 12px) - 2px + env(safe-area-inset-bottom, 0px));
+  z-index: 7;
+}
+
+/* 36px hit area around a 26px icon. */
+.ilc-globe-root .ilc-globe-credit-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #cbd5e1;
+  opacity: 0.6;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ilc-globe-root .ilc-globe-credit-btn svg {
+  display: block;
+  border-radius: 50%;
+  background: var(--ilc-globe-panel);
+  pointer-events: none;
+}
+
+.ilc-globe-root .ilc-globe-credit-btn:focus-visible,
+.ilc-globe-root .ilc-globe-credit-btn[aria-expanded="true"] {
+  color: var(--ilc-globe-text);
+  opacity: 0.95;
+}
+
+.ilc-globe-root .ilc-globe-credit-btn:focus-visible {
+  outline: 1px solid rgba(226, 232, 240, 0.6);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .ilc-globe-root .ilc-globe-credit-btn:hover {
+    color: var(--ilc-globe-text);
+    opacity: 0.95;
+  }
+}
+
+/* Aligned with the left edge of the row so it fits on narrow screens. */
+.ilc-globe-root .ilc-globe-credit-detail {
+  pointer-events: auto;
+  position: absolute;
+  left: calc(-1 * var(--credit-offset));
+  bottom: calc(100% + 6px);
+  width: 280px;
+  max-width: min(300px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(100dvh - var(--ilc-mode-bottom, 12px) - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+  border: 1px solid var(--ilc-globe-line);
+  border-radius: 12px;
+  background: rgba(13, 19, 29, 0.9);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--ilc-globe-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+}
+
+.ilc-globe-root .ilc-globe-credit-detail[hidden] {
+  display: none;
+}
+
+.ilc-globe-root .ilc-globe-credit-title {
+  margin: 0 0 6px;
+  color: var(--ilc-globe-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ilc-globe-root .ilc-globe-credit-detail ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ilc-globe-root .ilc-globe-credit-detail strong {
+  color: var(--ilc-globe-text);
+  font-weight: 500;
+}
+
+.ilc-globe-root .ilc-globe-credit-detail a {
+  color: var(--ilc-globe-text);
+  text-decoration: underline;
+  text-decoration-color: rgba(226, 232, 240, 0.4);
+  text-underline-offset: 2px;
+}
+
 .ilc-globe-root .ilc-globe-card-cities:empty {
   display: none;
 }

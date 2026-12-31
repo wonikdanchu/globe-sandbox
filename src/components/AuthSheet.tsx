@@ -613,6 +613,11 @@ export default function AuthSheet({
                 </button>
               </div>
             )}
+
+            <p className={styles.credit} lang="en">
+              Night lights: NASA Earth Observatory images by Joshua Stevens, using Suomi NPP VIIRS data from Miguel
+              Román, NASA GSFC
+            </p>
           </div>
         </div>
       )}

@@ -796,6 +796,15 @@
   }
 }
 
+.credit {
+  margin: 16px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--auth-line);
+  color: var(--auth-muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
 /* Keep the sheet above the on-screen keyboard on phones. */
 @media (max-width: 600px) {
   .overlay {
