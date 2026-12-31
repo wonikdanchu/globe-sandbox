@@ -2501,6 +2501,12 @@
       hideCityLabel();
     }
 
+    // The host's place card stays open while the camera moves; only a tap or an explicit close ends it.
+    function dismissOnCameraMove() {
+      if (onPlaceCard) closeMapUser();
+      else dismissCityLabel();
+    }
+
     function setLayerMode(next) {
       var mode = next === "airports" || next === "both" || next === "off" ? next : "cities";
       if (layerMode === mode) return;
@@ -2523,6 +2529,8 @@
         showCityLabel(null);
         return;
       }
+      // Keep an open card even when its dot is off screen or hidden by zooming out.
+      if (placeCardId && placeCardId === selectedCityId) return;
       var node = null;
       if (selectedCityId) {
         if (!rhythmNodeById) prepareRhythmData();
@@ -3917,6 +3925,27 @@
       hasUserInteracted = true;
     }
 
+    // Tracked on window so releases outside the globe still count, and so the
+    // credits popup state is read before its own outside handler closes it.
+    var activePointers = {};
+    var hadMultiTouch = false;
+    var creditsTap = false;
+
+    function trackPointerDown(event) {
+      // The primary pointer starts a fresh gesture, which also drops any stale entries.
+      if (event.isPrimary) {
+        activePointers = {};
+        hadMultiTouch = false;
+      }
+      activePointers[event.pointerId] = true;
+      if (Object.keys(activePointers).length > 1) hadMultiTouch = true;
+      creditsTap = !!placeCardId && !!ui.creditDetail && !ui.creditDetail.hidden;
+    }
+
+    function trackPointerUp(event) {
+      delete activePointers[event.pointerId];
+    }
+
     function onPointerDown(event) {
       if (event.target && event.target.closest && event.target.closest(".ilc-globe-ui")) {
         markUserInteracted();
@@ -3943,7 +3972,7 @@
       if ((dx * dx + dy * dy) >= (GLOBE_TAP_DRAG_PX * GLOBE_TAP_DRAG_PX)) {
         pointerStart.dragged = true;
         clearPendingGlobeTap();
-        dismissCityLabel();
+        dismissOnCameraMove();
         wakeRenderer(1400);
       }
     }
@@ -3959,6 +3988,13 @@
       var moved = pointerStart.dragged || ((dx * dx + dy * dy) >= (GLOBE_TAP_DRAG_PX * GLOBE_TAP_DRAG_PX));
       var elapsed = now.t - pointerStart.t;
       lastTap = !moved && elapsed <= TAP_MAX_MS;
+      if (onPlaceCard && (hadMultiTouch || creditsTap || event.type === "pointercancel")) {
+        lastTap = false;
+        pointerStart = null;
+        renderPointerActive = false;
+        wakeRenderer(1400);
+        return;
+      }
       lastGlobePointer = { x: now.x, y: now.y };
       if (moved) clearPendingGlobeTap();
       var foundUser = lastTap ? mapUserAt(now.x, now.y) : null;
@@ -3970,7 +4006,7 @@
         closeMapUser();
         selectCityNearTap();
       }
-      else if (moved) dismissCityLabel();
+      else if (moved) dismissOnCameraMove();
       else refreshCityLabel();
       pointerStart = null;
       renderPointerActive = false;
@@ -3998,7 +4034,7 @@
         hoverResumeTimer = setTimeout(resumeHover, 200);
       }
       wakeRenderer(1400);
-      dismissCityLabel();
+      dismissOnCameraMove();
     }
 
     function bindUi() {
@@ -4006,6 +4042,9 @@
       CREDITS_EVENTS.forEach(function (type) { ui.credit.addEventListener(type, stopCreditsEvent, { passive: true }); });
       ui.credit.addEventListener("click", onCreditsClick);
       if (ui.recoverBtn) ui.recoverBtn.addEventListener("click", onRecoverClick);
+      global.addEventListener("pointerdown", trackPointerDown, true);
+      global.addEventListener("pointerup", trackPointerUp, true);
+      global.addEventListener("pointercancel", trackPointerUp, true);
       container.addEventListener("pointerdown", onPointerDown, true);
       container.addEventListener("pointermove", onPointerMove, true);
       container.addEventListener("pointerup", onPointerUp, true);
@@ -4021,6 +4060,10 @@
       ui.stage.removeEventListener("wheel", onGlobeWheel, { capture: true });
       if (hoverResumeTimer) clearTimeout(hoverResumeTimer);
       if (detailPreloadTimer) clearTimeout(detailPreloadTimer);
+      global.removeEventListener("pointerdown", trackPointerDown, true);
+      global.removeEventListener("pointerup", trackPointerUp, true);
+      global.removeEventListener("pointercancel", trackPointerUp, true);
+      activePointers = {};
       container.removeEventListener("pointerdown", onPointerDown, true);
       container.removeEventListener("pointermove", onPointerMove, true);
       container.removeEventListener("pointerup", onPointerUp, true);
@@ -4108,7 +4151,7 @@
         syncPresenceScale(pov);
         syncDetailBorders(pov);
         wakeRenderer(1400);
-        dismissCityLabel();
+        dismissOnCameraMove();
       });
       applyPixelRatio();
       limitFrameRenders();
