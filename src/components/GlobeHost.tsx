@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { ENABLE_DUMMY_DOTS } from "@/lib/dummyActivityDots";
+import { setSharedCityNodes } from "@/lib/geoSnap";
 import type { ActivityType } from "@/lib/supabase/profile";
 import DummyActivityLayer, { type DummyLayerHost } from "./DummyActivityLayer";
 import type { MapLocation } from "@/hooks/useMapUsers";
@@ -22,6 +23,7 @@ type GlobeHandle = DummyLayerHost & {
   clearActiveRoute?: () => void;
   setLayerMode?: (mode: LayerMode) => void;
   setNightLights?: (on: boolean) => void;
+  setStartFocus?: (lat?: number, lng?: number) => void;
   focusSelf?: (lat: number, lng: number, countryCode: string) => void;
 };
 
@@ -39,6 +41,7 @@ type GlobeNebulaApi = {
       onSelectMapUser?: (anchor: MapUserAnchor | null) => void;
       onPlaceCard?: (anchor: PlaceAnchor | null) => void;
       onLayersChange?: (state: LayerState) => void;
+      waitForStartFocus?: boolean;
     }
   ) => GlobeHandle;
 };
@@ -84,7 +87,8 @@ export default function GlobeHost({
   onSelectMapUser,
   onSelfLocation,
   locateRef,
-  onLayersChange
+  onLayersChange,
+  shareLocation
 }: {
   onLayersChange: (controls: LayerControls | null) => void;
   locateRef: RefObject<(() => void) | null>;
@@ -93,12 +97,20 @@ export default function GlobeHost({
   mapUserOpen: boolean;
   onSelectMapUser: (anchor: MapUserAnchor | null) => void;
   onSelfLocation: (location: MapLocation) => void;
+  shareLocation: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [layerHost, setLayerHost] = useState<DummyLayerHost | null>(null);
   const globeRef = useRef<GlobeHandle | null>(null);
   const dotsRef = useRef<PresenceDot[]>([]);
-  const { dots, selfLocation } = usePresence();
+  const { dots, selfLocation, status } = usePresence(shareLocation);
+  // undefined while locating, null when the location is unknown.
+  const startFocus = selfLocation ?? (status === "unavailable" || status === "error" ? null : undefined);
+  const startFocusRef = useRef(startFocus);
+  startFocusRef.current = startFocus;
+  useEffect(() => {
+    if (startFocus !== undefined) globeRef.current?.setStartFocus?.(startFocus?.lat, startFocus?.lng);
+  }, [startFocus]);
   const mapUsersRef = useRef<MapUserLabel[]>(mapUsers);
   const selectRef = useRef(onSelectMapUser);
   const placeCardRef = useRef<((anchor: PlaceAnchor | null) => void) | null>(null);
@@ -163,6 +175,7 @@ export default function GlobeHost({
         onSelectPin: (pin) => {
           console.log("onSelectPin", pin);
         },
+        waitForStartFocus: startFocusRef.current === undefined,
         onSelectMapUser: (anchor) => selectRef.current(anchor),
         onPlaceCard: (anchor) => {
           routeAnchorRef.current = anchor;
@@ -177,7 +190,9 @@ export default function GlobeHost({
           })
       });
       globeRef.current = instance;
+      setSharedCityNodes(() => globeRef.current?.getLayerContext?.()?.nodes ?? []);
       if (ENABLE_DUMMY_DOTS) setLayerHost(instance);
+      if (startFocusRef.current) instance.setStartFocus?.(startFocusRef.current.lat, startFocusRef.current.lng);
       instance.setPresenceDots?.(dotsRef.current);
       instance.setMapUsers?.(mapUsersRef.current);
     }
@@ -188,6 +203,7 @@ export default function GlobeHost({
 
     return () => {
       cancelled = true;
+      setSharedCityNodes(null);
       routeAnchorRef.current = null;
       if (instance) {
         instance.destroy();

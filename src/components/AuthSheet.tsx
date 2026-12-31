@@ -125,7 +125,8 @@ export default function AuthSheet({
   onDotsHiddenChange,
   onLocate,
   layers,
-  onViewerChange
+  onViewerChange,
+  onShareChange
 }: {
   layers?: LayerControls | null;
   locationName?: string;
@@ -133,9 +134,11 @@ export default function AuthSheet({
   dotsHidden?: boolean;
   onDotsHiddenChange?: (hidden: boolean) => void;
   onViewerChange?: (viewer: MapViewer) => void;
+  onShareChange?: (share: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [configured, setConfigured] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState<PendingOtp | null>(null);
@@ -164,6 +167,16 @@ export default function AuthSheet({
   }, [onViewerChange, userId, viewerProfile, viewerVisible]);
 
   useEffect(() => {
+    if (!onShareChange) return;
+    // Guests keep a private location for their own dot and routes, and never join the shared map.
+    if (!authReady || !userId || !store.profile || store.status === "loading" || store.status === "idle") {
+      onShareChange(false);
+      return;
+    }
+    onShareChange(store.settings.show_on_map);
+  }, [authReady, onShareChange, store.profile, store.settings.show_on_map, store.status, userId]);
+
+  useEffect(() => {
     if (needsSetup) setOpen(true);
   }, [needsSetup, userId]);
 
@@ -178,6 +191,7 @@ export default function AuthSheet({
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
       setConfigured(false);
+      setAuthReady(true);
       return;
     }
 
@@ -198,6 +212,7 @@ export default function AuthSheet({
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== "INITIAL_SESSION") authChanged = true;
       applyUser(session?.user ?? null);
+      if (event === "INITIAL_SESSION") setAuthReady(true);
     });
 
     supabase.auth
@@ -206,6 +221,7 @@ export default function AuthSheet({
         if (!active || authChanged) return;
         const session = data.session;
         if (!session) {
+          setAuthReady(true);
           const stored = readPending();
           if (stored) {
             setPending(stored);
@@ -215,6 +231,7 @@ export default function AuthSheet({
           return;
         }
         applyUser(session.user);
+        setAuthReady(true);
         // Confirm the cached session with the server; transient failures keep the cached user.
         const result = await supabase.auth.getUser();
         if (!active || authChanged) return;
@@ -224,6 +241,7 @@ export default function AuthSheet({
         }
       })
       .catch(() => {
+        if (active) setAuthReady(true);
         // Keep the globe usable if the session can't be read.
       });
 

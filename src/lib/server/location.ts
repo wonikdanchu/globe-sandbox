@@ -1,4 +1,12 @@
 import lookup from "@/data/location-lookup.json";
+import cityNodes from "../../../public/data/global-internet-nodes.json";
+import { resolveSnappedLocation, type CityNode, type CitySnapInput, type CountryCentroid } from "@/lib/geoSnap";
+
+/** Snaps on the server so only the chosen city node's coordinates leave it. */
+export function snapToCityNode(country: CountryCentroid, input: Omit<CitySnapInput, "countryCode">) {
+  const { lat, lng, city } = resolveSnappedLocation(country, cityNodes as CityNode[], input);
+  return { lat, lng, city };
+}
 
 const zones = lookup.zones as Record<string, string>;
 const cities = lookup.cities as Record<string, Record<string, string>>;

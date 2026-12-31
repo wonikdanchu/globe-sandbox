@@ -481,6 +481,10 @@
     var startCountry = null;
     var startGeoTimer = 0;
     var startGeoSettled = false;
+    // The host may supply a closer start view; the country center waits briefly as its fallback.
+    var startFocusPending = !!opts.waitForStartFocus;
+    var startFocusSet = false;
+    var heldStartCountry = null;
     var resizeObserver = null;
     var globe = null;
     var freeRotate = null;
@@ -3305,6 +3309,13 @@
     }
 
     function settleStartCountry(country, allowLate) {
+      if (startFocusSet) return;
+      if (startFocusPending && allowLate) {
+        heldStartCountry = { country: country };
+        return;
+      }
+      if (startFocusPending && heldStartCountry && heldStartCountry.country) country = heldStartCountry.country;
+      startFocusPending = false;
       if (country) startCountry = country;
       if (!startCountryApplied) {
         startCountryApplied = true;
@@ -3317,6 +3328,29 @@
         return;
       }
       if (allowLate && country && !hasUserInteracted) applyStartCountryCamera();
+    }
+
+    function setStartFocus(lat, lng) {
+      if (startFocusSet) return;
+      if (typeof lat !== "number" || typeof lng !== "number" || !isFinite(lat) || !isFinite(lng)) {
+        if (!startFocusPending) return;
+        startFocusPending = false;
+        if (heldStartCountry) settleStartCountry(heldStartCountry.country, true);
+        return;
+      }
+      startFocusPending = false;
+      var pose = { code: startCountry ? startCountry.code : "", lat: lat, lng: lng };
+      if (sceneRevealed && globe && !hasUserInteracted) {
+        // Arrived after the globe was shown, so glide there instead of jumping.
+        startCountry = pose;
+        var current = globe.pointOfView() || {};
+        if (freeRotate) freeRotate.fly(true, 800);
+        wakeRenderer(2200);
+        setGlobePointOfView({ lat: lat, lng: lng, altitude: current.altitude }, 800);
+      } else {
+        settleStartCountry(pose, true);
+      }
+      startFocusSet = true;
     }
 
     function beginStartCountryLookup() {
@@ -4330,6 +4364,10 @@
           nodes: internetNodes.length ? internetNodes : airportNodes,
           wake: function () { wakeRenderer(600); }
         };
+      },
+      setStartFocus: function (lat, lng) {
+        if (destroyed) return;
+        setStartFocus(lat, lng);
       },
       setPresenceDots: function (dots) {
         if (destroyed) return;

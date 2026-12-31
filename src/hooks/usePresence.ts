@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { PRESENCE_CHANNEL } from "@/lib/constants";
-import { buildSnappedLocation, snapCountryLocation, type SnappedLocation } from "@/lib/geoSnap";
+import {
+  findCountry,
+  getSharedCityNodes,
+  parseLatLng,
+  resolveStoredLocation,
+  snapCountryLocation,
+  type SnappedLocation
+} from "@/lib/geoSnap";
 import { getSupabase } from "@/lib/supabase";
 import { findWorldCountry } from "@/lib/worldCountries";
 
@@ -29,6 +36,9 @@ type GeoResponse = {
   available?: boolean;
   countryCode?: string;
   city?: string;
+  /** Coordinates of the city node chosen on the server. */
+  lat?: number;
+  lng?: number;
 };
 
 function createSessionKey(): string {
@@ -42,7 +52,7 @@ function bucketKey(lat: number, lng: number): string {
   return `${lat.toFixed(4)},${lng.toFixed(4)}`;
 }
 
-async function resolveLocation(sessionKey: string): Promise<SelfLocation | null> {
+async function resolveLocation(): Promise<SelfLocation | null> {
   const params = new URLSearchParams();
   try {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -63,7 +73,8 @@ async function resolveLocation(sessionKey: string): Promise<SelfLocation | null>
     if (!response.ok) throw new Error("location unavailable");
     const geo = (await response.json()) as GeoResponse;
     const country = geo.available ? findWorldCountry(geo.countryCode) : null;
-    return country ? { ...snapCountryLocation(country, sessionKey), city: geo.city || "" } : null;
+    if (!country) return null;
+    return { ...snapCountryLocation(country), ...parseLatLng(geo.lat, geo.lng), city: geo.city || "" };
   } catch {
     // Fall back to the country-only endpoint.
   }
@@ -71,18 +82,22 @@ async function resolveLocation(sessionKey: string): Promise<SelfLocation | null>
   try {
     const response = await fetch("/api/geo", { cache: "no-store" });
     const geo = (await response.json()) as GeoResponse;
-    const location = geo.available && geo.countryCode ? buildSnappedLocation(geo.countryCode, sessionKey) : null;
+    const country = geo.available && geo.countryCode ? findCountry(geo.countryCode) : null;
+    const location = country ? snapCountryLocation(country) : null;
     return location ? { ...location, city: "" } : null;
   } catch {
     return null;
   }
 }
 
-export function usePresence() {
+export function usePresence(share = false) {
   const [dots, setDots] = useState<PresenceDot[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [status, setStatus] = useState("idle");
   const [selfLocation, setSelfLocation] = useState<SelfLocation | null>(null);
+  const shareRef = useRef(share);
+  const syncShareRef = useRef<() => void>(() => {});
+  shareRef.current = share;
 
   useEffect(() => {
     let cancelled = false;
@@ -92,10 +107,22 @@ export function usePresence() {
     const sessionKey = createSessionKey();
     const supabase = getSupabase();
 
+    function withLocalSelf(buckets: Map<string, PresenceDot>) {
+      if (!location) return;
+      const id = bucketKey(location.lat, location.lng);
+      const current = buckets.get(id);
+      if (current) {
+        current.hasSelf = true;
+        return;
+      }
+      buckets.set(id, { lat: location.lat, lng: location.lng, count: 1, hasSelf: true });
+    }
+
     function publishSync() {
       if (!channel || cancelled) return;
       const state = channel.presenceState<PresencePayload>();
       const buckets = new Map<string, PresenceDot>();
+      const nodes = getSharedCityNodes();
       let total = 0;
 
       Object.keys(state).forEach((key) => {
@@ -103,13 +130,16 @@ export function usePresence() {
         const latest = entries[entries.length - 1];
         if (!latest || typeof latest.lat !== "number" || typeof latest.lng !== "number") return;
         total += 1;
-        const id = bucketKey(latest.lat, latest.lng);
-        const current = buckets.get(id) || { lat: latest.lat, lng: latest.lng, count: 0, hasSelf: false };
+        const country = key !== sessionKey && nodes.length ? findWorldCountry(latest.countryCode) : null;
+        const { lat, lng } = country ? resolveStoredLocation(country, nodes, latest) : latest;
+        const id = bucketKey(lat, lng);
+        const current = buckets.get(id) || { lat, lng, count: 0, hasSelf: false };
         current.count += 1;
         if (key === sessionKey) current.hasSelf = true;
         buckets.set(id, current);
       });
 
+      withLocalSelf(buckets);
       setDots(Array.from(buckets.values()));
       setTotalCount(total);
     }
@@ -126,9 +156,19 @@ export function usePresence() {
       });
     }
 
+    async function syncShare() {
+      if (!channel || cancelled) return;
+      if (shareRef.current && location && document.visibilityState === "visible") {
+        await trackSelf();
+        return;
+      }
+      await channel.untrack();
+      publishSync();
+    }
+
     async function start() {
       setStatus("locating");
-      const resolved = await resolveLocation(sessionKey);
+      const resolved = await resolveLocation();
       if (cancelled) return;
       if (!resolved) {
         setStatus("unavailable");
@@ -152,19 +192,15 @@ export function usePresence() {
       channel.subscribe(async (nextStatus) => {
         if (cancelled) return;
         setStatus(nextStatus);
-        if (nextStatus === "SUBSCRIBED" && document.visibilityState === "visible") {
-          await trackSelf();
+        if (nextStatus === "SUBSCRIBED") {
+          await syncShare();
         }
       });
     }
 
     function onVisibility() {
       if (!channel) return;
-      if (document.visibilityState === "hidden") {
-        void channel.untrack();
-      } else if (document.visibilityState === "visible") {
-        void trackSelf();
-      }
+      void syncShare();
     }
 
     function onPageHide() {
@@ -174,6 +210,9 @@ export function usePresence() {
       channel = null;
     }
 
+    syncShareRef.current = () => {
+      void syncShare();
+    };
     start().catch(() => {
       if (!cancelled) setStatus("error");
     });
@@ -182,6 +221,7 @@ export function usePresence() {
 
     return () => {
       cancelled = true;
+      syncShareRef.current = () => {};
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
       if (channel && supabase) {
@@ -191,6 +231,10 @@ export function usePresence() {
       channel = null;
     };
   }, []);
+
+  useEffect(() => {
+    syncShareRef.current();
+  }, [share]);
 
   return { dots, totalCount, status, selfLocation };
 }

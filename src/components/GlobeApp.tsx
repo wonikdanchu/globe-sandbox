@@ -12,6 +12,7 @@ import MapUserCard, { type MapUserAnchor } from "./MapUserCard";
 
 export default function GlobeApp() {
   const [viewer, setViewer] = useState<MapViewer>(null);
+  const [shareLocation, setShareLocation] = useState(false);
   const [location, setLocation] = useState<MapLocation>(null);
   const [anchor, setAnchor] = useState<MapUserAnchor | null>(null);
   const others = useMapUsers(viewer, location);
@@ -51,6 +52,7 @@ export default function GlobeApp() {
         onSelfLocation={setLocation}
         locateRef={locateRef}
         onLayersChange={setLayers}
+        shareLocation={shareLocation}
       />
       {anchor && selected && (
         <MapUserCard user={selected} anchor={anchor} locationName={formatMapUserLocation(selected)} onClose={close} />
@@ -62,6 +64,7 @@ export default function GlobeApp() {
         onLocate={location ? locate : undefined}
         layers={layers}
         onViewerChange={setViewer}
+        onShareChange={setShareLocation}
       />
     </>
   );
