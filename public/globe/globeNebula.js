@@ -540,7 +540,15 @@
     var selectedCityId = "";
     // When set, the host draws the place card instead of the built-in label.
     var onPlaceCard = typeof opts.onPlaceCard === "function" ? opts.onPlaceCard : null;
+    var onEmptyLandTap = typeof opts.onEmptyLandTap === "function" ? opts.onEmptyLandTap : null;
     var placeCardId = "";
+    var coordPin = null;
+    var coordTapTimer = null;
+    var coordTapPoint = null;
+    var coordTapArmedAt = 0;
+    var coordTapSuppress = false;
+    var coordTapHold = false;
+    var coordTapHoldTimer = null;
     var microRhythmVisible = false;
     var sceneRevealed = false;
     var revealForced = false;
@@ -3005,6 +3013,8 @@
       disposeDetailBorders(false);
       disposeNightLightsTexture();
       disposeRouteOverlay();
+      clearCoordPin();
+      clearCoordTap();
       if (ui.recover) ui.recover.hidden = false;
     }
 
@@ -3824,10 +3834,82 @@
 
     function clearPendingGlobeTap() {
       clearSingleTapTimer();
+      clearCoordTap();
       if (previewCountryCode) {
         previewCountryCode = "";
         refreshPolygons();
       }
+    }
+
+    function clearCoordTap() {
+      if (coordTapTimer) {
+        clearTimeout(coordTapTimer);
+        coordTapTimer = null;
+      }
+      if (coordTapHoldTimer) {
+        clearTimeout(coordTapHoldTimer);
+        coordTapHoldTimer = null;
+      }
+      coordTapPoint = null;
+      coordTapHold = false;
+    }
+
+    function clearCoordPin() {
+      if (!coordPin) return;
+      if (coordPin.parent) coordPin.parent.remove(coordPin);
+      if (coordPin.geometry && coordPin.geometry.dispose) coordPin.geometry.dispose();
+      if (coordPin.material) disposeMaterial(coordPin.material);
+      coordPin = null;
+      if (globe) wakeRenderer(300);
+    }
+
+    function setCoordPin(lat, lng) {
+      if (!globe || typeof lat !== "number" || typeof lng !== "number") return;
+      clearCoordPin();
+      var ctors = ensurePointCtors();
+      if (!ctors) return;
+      var geometry = new ctors.BufferGeometry();
+      var pos = globe.getCoords(lat, lng, 0.018);
+      geometry.setAttribute("position", new ctors.Attribute(new Float32Array([pos.x, pos.y, pos.z]), 3));
+      var material = new ctors.PointsMaterial();
+      material.color.set("#5EEAD4");
+      material.size = 11 * rhythmPixelRatio();
+      material.sizeAttenuation = false;
+      material.transparent = true;
+      material.opacity = 0.95;
+      material.depthTest = true;
+      material.depthWrite = false;
+      material.toneMapped = false;
+      coordPin = new ctors.Points(geometry, material);
+      coordPin.renderOrder = 4;
+      coordPin.frustumCulled = false;
+      coordPin.raycast = function () {};
+      globe.scene().add(coordPin);
+      wakeRenderer(400);
+    }
+
+    function scheduleEmptyLandTap(clientX, clientY) {
+      if (!onEmptyLandTap || !globe || typeof globe.toGlobeCoords !== "function") return;
+      var canvas = globe.renderer && globe.renderer() && globe.renderer().domElement;
+      var rect = canvas && canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+      if (!rect) return;
+      var geo = globe.toGlobeCoords(clientX - rect.left, clientY - rect.top);
+      if (!geo || typeof geo.lat !== "number" || typeof geo.lng !== "number") return;
+      clearCoordTap();
+      coordTapPoint = { lat: geo.lat, lng: geo.lng, x: clientX, y: clientY };
+      coordTapArmedAt = Date.now();
+      coordTapHold = true;
+      coordTapTimer = setTimeout(function () {
+        var point = coordTapPoint;
+        coordTapTimer = null;
+        coordTapPoint = null;
+        if (!point || destroyed) return;
+        onEmptyLandTap(point);
+        coordTapHoldTimer = setTimeout(function () {
+          coordTapHoldTimer = null;
+          coordTapHold = false;
+        }, 400);
+      }, GLOBE_SINGLE_TAP_MS);
     }
 
     function confirmCountryLocate(code, silent, resetNorth, preserveAltitude) {
@@ -3886,6 +3968,7 @@
     }
 
     function handleGlobeCountryTap(code, x, y) {
+      if (coordTapTimer || coordTapPoint || coordTapHold) return;
       var next = normalizeCode(code);
       if (!next) return;
       if (keepsCameraOnNodeTap()) {
@@ -3989,6 +4072,10 @@
       }
       markUserInteracted();
       resumeHover();
+      if (coordTapTimer && Date.now() - coordTapArmedAt < GLOBE_SINGLE_TAP_MS + 80) {
+        clearCoordTap();
+        coordTapSuppress = true;
+      } else coordTapSuppress = false;
       pointerStart = pointerPos(event);
       lastTap = false;
       pinTapHandled = false;
@@ -4039,6 +4126,8 @@
       } else if (lastTap) {
         closeMapUser();
         selectCityNearTap();
+        if (!selectedCityId && !coordTapSuppress) scheduleEmptyLandTap(now.x, now.y);
+        coordTapSuppress = false;
       }
       else if (moved) dismissOnCameraMove();
       else refreshCityLabel();
@@ -4355,6 +4444,18 @@
         if (destroyed) return;
         clearActiveRoute();
       },
+      setCoordPin: function (lat, lng) {
+        if (destroyed) return;
+        setCoordPin(lat, lng);
+      },
+      clearCoordPin: function () {
+        if (destroyed) return;
+        clearCoordPin();
+      },
+      clearPendingGlobeTap: function () {
+        if (destroyed) return;
+        clearPendingGlobeTap();
+      },
       // Read access for separately mounted layers.
       getLayerContext: function () {
         if (destroyed || !globe || !sceneRevealed || !rhythmPointCtors) return null;
@@ -4386,6 +4487,8 @@
         disposeDetailBorders(true);
         disposePolygonBatch();
         disposeRouteOverlay();
+        clearCoordPin();
+        clearCoordTap();
         activeRoute = null;
         cancelRevealWork();
         unbindContextCanvas();

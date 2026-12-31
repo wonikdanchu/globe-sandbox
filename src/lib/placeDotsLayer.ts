@@ -1,5 +1,3 @@
-import { DUMMY_DOT_COLOR, type DummyActivityDot, type DummySourceNode } from "./dummyActivityDots";
-
 // Sizing mirrors the city and airport dots in globeNebula.js.
 const CLUSTER_MAX_CSS_PX = 5.2;
 const DOT_OPACITY = 0.96;
@@ -69,12 +67,13 @@ type Scene = {
 };
 
 /** Minimal access to the globe, provided by globeNebula.js. */
-export type DummyLayerContext = {
+export type PlaceLayerContext = {
   globe: {
     scene(): Scene;
-    camera(): { position: { length(): number } };
+    camera(): { position: { x: number; y: number; z: number; length(): number } };
     renderer(): { getPixelRatio(): number; domElement: HTMLCanvasElement };
     getCoords(lat: number, lng: number, altitude: number): Vec3;
+    getScreenCoords?(lat: number, lng: number, altitude: number): { x: number; y: number } | null;
     getGlobeRadius(): number;
   };
   ctors: {
@@ -83,21 +82,36 @@ export type DummyLayerContext = {
     BufferGeometry: new () => Geometry;
     Attribute: new (array: Float32Array, size: number) => Attr;
   };
-  nodes: readonly DummySourceNode[];
   wake(): void;
 };
 
-export type DummyDotsLayer = { setDots(dots: DummyActivityDot[]): void; dispose(): void };
+export type PlaceHitDot = {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  cityId: string;
+  isoA2: string;
+  cat: string;
+  kind: PlaceLayerKind;
+};
+export type PlaceDotPoint = PlaceHitDot;
+export type PlaceLayerKind = "restaurant" | "cafe";
+export type PlaceDotsLayer = {
+  setDots(kind: PlaceLayerKind, dots: PlaceDotPoint[]): void;
+  hitTest(clientX: number, clientY: number): { dot: PlaceHitDot; x: number; y: number } | null;
+  dispose(): void;
+};
 
-type Placed = { pos: Vec3; dx: number; dy: number; size: number };
-type Stack = { pos: Vec3; count: number };
+type Placed = { pos: Vec3; lat: number; lng: number; dx: number; dy: number; size: number; dot: PlaceHitDot };
+type Stack = { pos: Vec3; lat: number; lng: number; places: PlaceHitDot[] };
 
 function hexToRgb(hex: string): [number, number, number] {
   const value = parseInt(hex.replace("#", ""), 16);
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
-function createMaterial(ctors: DummyLayerContext["ctors"], uniforms: Shader["uniforms"]): Material {
+function createMaterial(ctors: PlaceLayerContext["ctors"], uniforms: Shader["uniforms"]): Material {
   const material = new ctors.PointsMaterial();
   material.transparent = true;
   material.depthTest = true;
@@ -130,7 +144,7 @@ function createMaterial(ctors: DummyLayerContext["ctors"], uniforms: Shader["uni
         gl_FragColor = vec4(color, alpha);
       }`;
   };
-  material.customProgramCacheKey = () => "ilc-dummy-activity-dots";
+  material.customProgramCacheKey = () => "ilc-place-dots";
   return material;
 }
 
@@ -153,20 +167,28 @@ function groupStacks(stacks: Stack[], band: "far" | "mid", r2: number): Placed[]
   // Distances in 3D space, so the ±180° seam needs no special case.
   const minCos = Math.cos((GROUP_RADIUS_DEG[band] * Math.PI) / 180);
   const groups: Stack[] = [];
-  for (const { pos, count } of stacks.slice().sort((a, b) => b.count - a.count)) {
-    const near = groups.find(({ pos: o }) => (pos.x * o.x + pos.y * o.y + pos.z * o.z) / r2 > minCos);
-    if (near) near.count += count;
-    else groups.push({ pos, count });
+  for (const stack of stacks.slice().sort((a, b) => b.places.length - a.places.length)) {
+    const near = groups.find(({ pos: o }) => (stack.pos.x * o.x + stack.pos.y * o.y + stack.pos.z * o.z) / r2 > minCos);
+    if (near) near.places.push(...stack.places);
+    else groups.push({ pos: stack.pos, lat: stack.lat, lng: stack.lng, places: stack.places.slice() });
   }
-  return groups.map(({ pos, count }) => ({ pos, dx: 0, dy: 0, size: dotSize(count, band) }));
+  return groups.map(({ pos, lat, lng, places }) => ({
+    pos,
+    lat,
+    lng,
+    dx: 0,
+    dy: 0,
+    size: dotSize(places.length, band),
+    dot: places[0]
+  }));
 }
 
-export function createDummyDotsLayer(context: DummyLayerContext): DummyDotsLayer {
-  const { globe, ctors, wake } = context;
+function createKindLayer(context: PlaceLayerContext, color: string) {
+  const { globe, ctors } = context;
   const scene = globe.scene();
   const radius = globe.getGlobeRadius();
   const uniforms = {
-    uColor: { value: hexToRgb(DUMMY_DOT_COLOR) },
+    uColor: { value: hexToRgb(color) },
     uCore: { value: CORE_COLOR },
     uOpacity: { value: DOT_OPACITY },
     uRatio: { value: 1 },
@@ -178,14 +200,14 @@ export function createDummyDotsLayer(context: DummyLayerContext): DummyDotsLayer
   points.frustumCulled = false;
   points.renderOrder = RENDER_ORDER;
   points.visible = false;
-  points.userData = { dummyDots: true, count: 0, spread: false };
+  points.userData = { placeDots: true, count: 0, spread: false, color };
 
   let layouts: Record<Band, Placed[]> = { far: [], mid: [], spread: [] };
+  let shown: Placed[] = [];
   let capacity = 0;
-  let band: Band = "far";
   let dirty = true;
 
-  function fill() {
+  function fill(band: Band) {
     const list = layouts[band];
     if (list.length > capacity) {
       capacity = list.length;
@@ -208,19 +230,74 @@ export function createDummyDotsLayer(context: DummyLayerContext): DummyDotsLayer
     points.visible = list.length > 0;
     points.userData.count = list.length;
     points.userData.spread = band === "spread";
+    shown = list;
     dirty = false;
   }
 
-  function update() {
+  function setViewport() {
     const renderer = globe.renderer();
     uniforms.uRatio.value = renderer.getPixelRatio() > 0 ? renderer.getPixelRatio() : 1;
     uniforms.uViewport.value = [renderer.domElement.width || 1, renderer.domElement.height || 1];
+  }
 
-    const next = nextBand(band, globe.camera().position.length() / radius - 1);
-    if (next !== band || dirty) {
-      band = next;
-      fill();
+  scene.add(points);
+
+  return {
+    dirty: () => dirty,
+    fill,
+    setViewport,
+    shown: () => shown,
+    setDots(dots: PlaceDotPoint[]) {
+      const stacks = new Map<string, Stack>();
+      for (const dot of dots) {
+        const key = `${dot.lat},${dot.lng}`;
+        const stack = stacks.get(key);
+        if (stack) stack.places.push(dot);
+        else stacks.set(key, { pos: globe.getCoords(dot.lat, dot.lng, DOT_ALTITUDE), lat: dot.lat, lng: dot.lng, places: [dot] });
+      }
+      const list = Array.from(stacks.values());
+      const r2 = (radius * (1 + DOT_ALTITUDE)) ** 2;
+
+      const spread: Placed[] = [];
+      const size = dotSize(1, "spread");
+      for (const { pos, lat, lng, places } of list) {
+        places.forEach((dot, i) => {
+          const [dx, dy] = spreadOffset(i, places.length);
+          spread.push({ pos, lat, lng, dx, dy, size, dot });
+        });
+      }
+      layouts = { far: groupStacks(list, "far", r2), mid: groupStacks(list, "mid", r2), spread };
+      dirty = true;
+    },
+    dispose() {
+      scene.remove(points);
+      points.geometry.dispose();
+      material.dispose();
     }
+  };
+}
+
+export function createPlaceDotsLayer(
+  context: PlaceLayerContext,
+  colors: Record<PlaceLayerKind, string>
+): PlaceDotsLayer {
+  const { globe, wake } = context;
+  const scene = globe.scene();
+  const radius = globe.getGlobeRadius();
+  const layers = {
+    restaurant: createKindLayer(context, colors.restaurant),
+    cafe: createKindLayer(context, colors.cafe)
+  };
+  let band: Band = "far";
+
+  function update() {
+    layers.restaurant.setViewport();
+    layers.cafe.setViewport();
+    const next = nextBand(band, globe.camera().position.length() / radius - 1);
+    const changed = next !== band;
+    band = next;
+    if (changed || layers.restaurant.dirty()) layers.restaurant.fill(band);
+    if (changed || layers.cafe.dirty()) layers.cafe.fill(band);
   }
 
   const previous = scene.onBeforeRender;
@@ -229,38 +306,50 @@ export function createDummyDotsLayer(context: DummyLayerContext): DummyDotsLayer
     update();
   };
   scene.onBeforeRender = beforeRender;
-  scene.add(points);
+
+  const TAP_RADIUS_PX = 20;
+
+  function facesCamera(lat: number, lng: number) {
+    const camera = globe.camera();
+    const pos = globe.getCoords(lat, lng, DOT_ALTITUDE);
+    const cam = camera.position;
+    return cam.x * pos.x + cam.y * pos.y + cam.z * pos.z > pos.x * pos.x + pos.y * pos.y + pos.z * pos.z;
+  }
 
   return {
-    setDots(dots) {
-      const stacks = new Map<string, Stack>();
-      for (const dot of dots) {
-        const key = `${dot.lat},${dot.lng}`;
-        const stack = stacks.get(key);
-        if (stack) stack.count++;
-        else stacks.set(key, { pos: globe.getCoords(dot.lat, dot.lng, DOT_ALTITUDE), count: 1 });
-      }
-      const list = Array.from(stacks.values());
-      const r2 = (radius * (1 + DOT_ALTITUDE)) ** 2;
-
-      const spread: Placed[] = [];
-      const size = dotSize(1, "spread");
-      for (const { pos, count } of list) {
-        for (let i = 0; i < count; i++) {
-          const [dx, dy] = spreadOffset(i, count);
-          spread.push({ pos, dx, dy, size });
-        }
-      }
-      layouts = { far: groupStacks(list, "far", r2), mid: groupStacks(list, "mid", r2), spread };
-      dirty = true;
+    setDots(kind, dots) {
+      layers[kind].setDots(dots);
       update();
       wake();
     },
+    hitTest(clientX, clientY) {
+      if (!globe.getScreenCoords) return null;
+      const canvas = globe.renderer().domElement;
+      const rect = canvas.getBoundingClientRect();
+      const tapX = clientX - rect.left;
+      const tapY = clientY - rect.top;
+      let best: { dot: PlaceHitDot; x: number; y: number } | null = null;
+      let bestDist = Infinity;
+      for (const layer of [layers.restaurant, layers.cafe]) {
+        for (const item of layer.shown()) {
+          if (!facesCamera(item.lat, item.lng)) continue;
+          const screen = globe.getScreenCoords(item.lat, item.lng, DOT_ALTITUDE);
+          if (!screen) continue;
+          const x = screen.x + item.dx;
+          const y = screen.y + item.dy;
+          const dist = Math.hypot(x - tapX, y - tapY);
+          if (dist <= TAP_RADIUS_PX && dist < bestDist) {
+            bestDist = dist;
+            best = { dot: item.dot, x: rect.left + x, y: rect.top + y };
+          }
+        }
+      }
+      return best;
+    },
     dispose() {
       if (scene.onBeforeRender === beforeRender) scene.onBeforeRender = previous;
-      scene.remove(points);
-      points.geometry.dispose();
-      material.dispose();
+      layers.restaurant.dispose();
+      layers.cafe.dispose();
       wake();
     }
   };

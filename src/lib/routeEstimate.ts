@@ -1,6 +1,6 @@
 // Local door-to-door route estimate built only from bundled coordinates and borders.
 // No network, DOM, or rendering here; callers pass the data in.
-import { distanceKm, flightAirHours, isAirport, sunInfo, type LatLng, type PlaceNode } from "./placeInfo";
+import { dayPart, distanceKm, flightAirHours, isAirport, type DayPhase, type LatLng, type PlaceNode } from "./placeInfo";
 
 // ---- Tuning ----------------------------------------------------------------
 export const ROAD_DETOUR_FACTOR = 1.3;
@@ -119,7 +119,7 @@ export type RouteStep = {
   to?: LatLng;
 };
 export type RouteMode = "road" | "nonstop" | "onestop";
-export type ArrivalSky = "낮" | "여명·노을" | "밤 · 야간 불빛";
+export type ArrivalSky = DayPhase;
 
 export type RouteEstimate =
   | { status: "unknown" | "nearby"; summary: string }
@@ -822,8 +822,7 @@ function arrivalAt(pt: LatLng, when: Date) {
   const utc = when.getUTCHours() * 60 + when.getUTCMinutes();
   const m = ((Math.round(utc + (pt.lng / 15) * 60) % 1440) + 1440) % 1440;
   const solarTime = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  const { phase } = sunInfo(pt, 0, when);
-  const sky: ArrivalSky = phase === "낮" ? "낮" : phase === "밤" ? "밤 · 야간 불빛" : "여명·노을";
+  const sky = dayPart(m);
   return { solarTime, sky };
 }
 
@@ -847,7 +846,7 @@ export function estimateRoute(
   const key = origin.city?.trim().toLowerCase();
   const named = key ? w.cities.find((c) => c.isoA2 === origin.countryCode && (c.nameKo === origin.city || c.nameEn?.toLowerCase() === key)) : undefined;
   const city = !approx || (named && distanceKm(named, origin) <= ORIGIN_CITY_KM) ? origin.city : "";
-  const fromLabel = `${city || "내 위치"}${approx ? "(IP 추정)" : ""}`;
+  const fromLabel = city || "내 위치";
   let from = resolveEnd(w, origin, origin.countryCode ?? "", fromLabel);
   if (approx) from = settleOrigin(w, from);
   const fixed = w.byId.get(target.id);

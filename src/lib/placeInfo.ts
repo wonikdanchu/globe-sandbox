@@ -13,9 +13,11 @@ export type PlaceNode = LatLng & {
   utcOffsetMinutes?: number;
   iata?: string;
   airportType?: string;
+  /** Short label shown beside the name, such as 식당 or 카페. */
+  kindLabel?: string;
 };
 
-export type DayPhase = "낮" | "여명" | "노을" | "밤";
+export type DayPhase = "새벽" | "아침" | "낮" | "저녁" | "밤";
 export type PolarState = "day" | "night" | null;
 
 const RAD = Math.PI / 180;
@@ -72,6 +74,16 @@ export function targetOffset(node: PlaceNode, now: Date): { targetOffsetMinutes:
 
 function wrapMinutes(m: number): number {
   return ((m % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+}
+
+/** Local clock bands: 새벽 0–6, 아침 6–11, 낮 11–17, 저녁 17–21, 밤 21–24. */
+export function dayPart(localMinutes: number): DayPhase {
+  const minutes = wrapMinutes(Math.floor(localMinutes));
+  if (minutes < 6 * 60) return "새벽";
+  if (minutes < 11 * 60) return "아침";
+  if (minutes < 17 * 60) return "낮";
+  if (minutes < 21 * 60) return "저녁";
+  return "밤";
 }
 
 function pad(n: number): string {
@@ -146,7 +158,7 @@ export function sunInfo({ lat, lng }: LatLng, targetOffsetMinutes: number, now: 
   const hourAngle = (solarMinutes / 4 - 180) * RAD;
   const cosZenith = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(hourAngle);
   const elev = 90 - Math.acos(Math.max(-1, Math.min(1, cosZenith))) / RAD;
-  const phase: DayPhase = elev > 0 ? "낮" : elev < -6 ? "밤" : solarMinutes < 720 ? "여명" : "노을";
+  const phase = dayPart(utcMinutes + targetOffsetMinutes);
 
   return { polarState, sunrise, sunset, elev, phase };
 }
@@ -195,7 +207,7 @@ export function isAirport(node: PlaceNode): boolean {
 
 export function placeTitle(node: PlaceNode): { name: string; code: string; country: string } {
   const name = node.nameKo || node.nameEn || "";
-  const code = isAirport(node) && node.iata ? `(${node.iata})` : "";
+  const code = isAirport(node) && node.iata ? `(${node.iata})` : node.kindLabel || "";
   const country = node.countryKo || node.countryEn || "";
   return { name, code, country: country === name ? "" : country };
 }
@@ -218,7 +230,7 @@ export function buildPlaceInfo(node: PlaceNode, self: LatLng | null, now: Date) 
     localTime: clock12(utcMinutes + targetOffsetMinutes),
     isApproxTime,
     diff: formatTimeDiff(diffMinutes),
-    phase: sun.phase,
+    phase: dayPart(utcMinutes + targetOffsetMinutes),
     travel,
     sun: sun.polarState
       ? `일출·일몰 없음 (${sun.polarState === "night" ? "극야" : "백야"})`

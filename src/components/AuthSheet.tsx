@@ -8,7 +8,7 @@ import { useProfile } from "@/hooks/useProfile";
 import { leaveMapPresence } from "@/lib/supabase/mapUsers";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import AccountPanel from "./AccountPanel";
-import ActivityMenu from "./ActivityMenu";
+import PlaceMenu, { type PlaceVisibility } from "./PlaceMenu";
 import DelayLetterButton from "./DelayLetterButton";
 import LayerMenu, { type LayerControls } from "./LayerMenu";
 import LocateButton from "./LocateButton";
@@ -121,20 +121,24 @@ const isolateEvents = {
 
 export default function AuthSheet({
   locationName = "",
-  dotsHidden,
-  onDotsHiddenChange,
   onLocate,
   layers,
   onViewerChange,
-  onShareChange
+  onShareChange,
+  places,
+  placeError,
+  onTogglePlace,
+  onHidePlaces
 }: {
   layers?: LayerControls | null;
   locationName?: string;
   onLocate?: () => void;
-  dotsHidden?: boolean;
-  onDotsHiddenChange?: (hidden: boolean) => void;
   onViewerChange?: (viewer: MapViewer) => void;
   onShareChange?: (share: boolean) => void;
+  places: PlaceVisibility;
+  placeError?: string;
+  onTogglePlace: (kind: keyof PlaceVisibility) => void;
+  onHidePlaces: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [configured, setConfigured] = useState(true);
@@ -448,17 +452,9 @@ export default function AuthSheet({
 
   return (
     <div className={styles.root}>
-      {onLocate && <LocateButton raised={!!store.profile} stacked={!!layers} onLocate={onLocate} />}
-      {layers && <LayerMenu raised={!!store.profile} controls={layers} />}
-      {store.profile && (
-        <ActivityMenu
-          key={store.profile.id}
-          profile={store.profile}
-          onSaved={store.setProfile}
-          dotsHidden={dotsHidden}
-          onDotsHiddenChange={onDotsHiddenChange}
-        />
-      )}
+      {onLocate && <LocateButton raised stacked={!!layers} onLocate={onLocate} />}
+      {layers && <LayerMenu raised controls={layers} />}
+      <PlaceMenu shown={places} onToggle={onTogglePlace} onHide={onHidePlaces} error={placeError} />
       {store.profile && <DelayLetterButton key={`letter-${store.profile.id}`} />}
       <button
         ref={triggerRef}

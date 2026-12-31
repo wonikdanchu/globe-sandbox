@@ -1,0 +1,1478 @@
+{
+  "release": "2026-12-16.0",
+  "schemaNote": "categories column absent; used taxonomy.primary and basic_category",
+  "license": "CDLA Permissive 2.0 and Apache 2.0; Places contains no OpenStreetMap data",
+  "batch": "tier1",
+  "dryRun": false,
+  "cityRadiusKm": 20.0,
+  "noCountryRadiusKm": 10.0,
+  "restaurantPrimary": [
+    "acai_bowls",
+    "afghani_restaurant",
+    "african_restaurant",
+    "algerian_restaurant",
+    "american_restaurant",
+    "arabian_restaurant",
+    "argentine_restaurant",
+    "armenian_restaurant",
+    "asian_fusion_restaurant",
+    "asian_restaurant",
+    "australian_restaurant",
+    "austrian_restaurant",
+    "azerbaijani_restaurant",
+    "bangladeshi_restaurant",
+    "bar_and_grill_restaurant",
+    "barbecue_restaurant",
+    "basque_restaurant",
+    "beijing_restaurant",
+    "belarusian_restaurant",
+    "belgian_restaurant",
+    "belizean_restaurant",
+    "bengali_restaurant",
+    "bolivian_restaurant",
+    "brasserie",
+    "brazilian_restaurant",
+    "breakfast_and_brunch_restaurant",
+    "british_restaurant",
+    "buffet_restaurant",
+    "bulgarian_restaurant",
+    "burger_restaurant",
+    "burmese_restaurant",
+    "cafeteria",
+    "cajun_and_creole_restaurant",
+    "cambodian_restaurant",
+    "canadian_restaurant",
+    "cantonese_restaurant",
+    "caribbean_restaurant",
+    "catalan_restaurant",
+    "central_american_restaurant",
+    "central_european_restaurant",
+    "cheesesteak_restaurant",
+    "chettinad_restaurant",
+    "chicken_restaurant",
+    "chicken_wings_restaurant",
+    "chilean_restaurant",
+    "chinese_restaurant",
+    "colombian_restaurant",
+    "comfort_food_restaurant",
+    "costa_rican_restaurant",
+    "cuban_restaurant",
+    "curry_sausage_restaurant",
+    "czech_restaurant",
+    "danish_restaurant",
+    "dim_sum_restaurant",
+    "diy_foods_restaurant",
+    "dominican_restaurant",
+    "doner_kebab_restaurant",
+    "dongbei_restaurant",
+    "dumpling_restaurant",
+    "dutch_restaurant",
+    "east_african_restaurant",
+    "eastern_european_restaurant",
+    "ecuadorian_restaurant",
+    "egyptian_restaurant",
+    "empanada_restaurant",
+    "eritrean_restaurant",
+    "ethiopian_restaurant",
+    "european_restaurant",
+    "falafel_restaurant",
+    "filipino_restaurant",
+    "finnish_restaurant",
+    "fish_and_chips_restaurant",
+    "fish_restaurant",
+    "french_restaurant",
+    "fujian_restaurant",
+    "georgian_restaurant",
+    "german_restaurant",
+    "gluten_free_restaurant",
+    "greek_restaurant",
+    "guamanian_restaurant",
+    "guatemalan_restaurant",
+    "gujarati_restaurant",
+    "haitian_restaurant",
+    "halal_restaurant",
+    "haute_cuisine_restaurant",
+    "hawaiian_restaurant",
+    "health_food_restaurant",
+    "himalayan_restaurant",
+    "honduran_restaurant",
+    "hot_dog_restaurant",
+    "hunan_restaurant",
+    "hungarian_restaurant",
+    "hyderabadi_restaurant",
+    "iberian_restaurant",
+    "indian_restaurant",
+    "indo_chinese_restaurant",
+    "indonesian_restaurant",
+    "international_fusion_restaurant",
+    "irish_restaurant",
+    "israeli_restaurant",
+    "italian_restaurant",
+    "jamaican_restaurant",
+    "japanese_restaurant",
+    "jewish_restaurant",
+    "jiangsu_restaurant",
+    "kofta_restaurant",
+    "korean_restaurant",
+    "kosher_restaurant",
+    "kurdish_restaurant",
+    "laotian_restaurant",
+    "latin_american_restaurant",
+    "lebanese_restaurant",
+    "lithuanian_restaurant",
+    "live_and_raw_food_restaurant",
+    "malaysian_restaurant",
+    "maltese_restaurant",
+    "meat_restaurant",
+    "mediterranean_restaurant",
+    "mexican_restaurant",
+    "middle_eastern_restaurant",
+    "molecular_gastronomy_restaurant",
+    "mongolian_restaurant",
+    "moroccan_restaurant",
+    "nasi_restaurant",
+    "nepalese_restaurant",
+    "new_zealand_restaurant",
+    "nicaraguan_restaurant",
+    "nigerian_restaurant",
+    "north_african_restaurant",
+    "north_indian_restaurant",
+    "norwegian_restaurant",
+    "pacific_rim_restaurant",
+    "pakistani_restaurant",
+    "palestinian_restaurant",
+    "pan_asian_restaurant",
+    "panamanian_restaurant",
+    "pancake_house",
+    "paraguayan_restaurant",
+    "persian_restaurant",
+    "peruvian_restaurant",
+    "piadina_restaurant",
+    "pizza_restaurant",
+    "poke_restaurant",
+    "polish_restaurant",
+    "polynesian_restaurant",
+    "pop_up_restaurant",
+    "portuguese_restaurant",
+    "poutinerie_restaurant",
+    "puerto_rican_restaurant",
+    "punjabi_restaurant",
+    "rajasthani_restaurant",
+    "ramen_restaurant",
+    "restaurant",
+    "romanian_restaurant",
+    "rotisserie_chicken_restaurant",
+    "russian_restaurant",
+    "salad_bar",
+    "salvadoran_restaurant",
+    "scandinavian_restaurant",
+    "schnitzel_restaurant",
+    "scottish_restaurant",
+    "seafood_restaurant",
+    "senegalese_restaurant",
+    "serbo_croatian_restaurant",
+    "shandong_restaurant",
+    "shanghainese_restaurant",
+    "sichuan_restaurant",
+    "singaporean_restaurant",
+    "slovakian_restaurant",
+    "soul_food",
+    "soup_restaurant",
+    "south_african_restaurant",
+    "south_american_restaurant",
+    "south_asian_restaurant",
+    "south_indian_restaurant",
+    "southeast_asian_restaurant",
+    "southern_american_restaurant",
+    "spanish_restaurant",
+    "sri_lankan_restaurant",
+    "steakhouse",
+    "sundanese_restaurant",
+    "supper_club",
+    "surinamese_restaurant",
+    "sushi_restaurant",
+    "swedish_restaurant",
+    "swiss_restaurant",
+    "syrian_restaurant",
+    "taco_restaurant",
+    "taiwanese_restaurant",
+    "tatar_restaurant",
+    "texmex_restaurant",
+    "thai_restaurant",
+    "theme_restaurant",
+    "tibetan_restaurant",
+    "trinidadian_restaurant",
+    "turkish_restaurant",
+    "turkmen_restaurant",
+    "ukrainian_restaurant",
+    "uruguayan_restaurant",
+    "uzbek_restaurant",
+    "vegan_restaurant",
+    "vegetarian_restaurant",
+    "venezuelan_restaurant",
+    "vietnamese_restaurant",
+    "waffle_restaurant",
+    "welsh_restaurant",
+    "west_african_restaurant",
+    "wild_game_meats_restaurant",
+    "wok_restaurant",
+    "wrap_restaurant",
+    "xinjiang_restaurant",
+    "yemenite_restaurant",
+    "diner",
+    "bistro",
+    "canteen",
+    "fondue_restaurant"
+  ],
+  "cafePrimary": [
+    "cafe",
+    "hong_kong_style_cafe",
+    "animal_cafe",
+    "dog_cafe",
+    "cat_cafe",
+    "coffee_shop",
+    "coffee_roastery",
+    "tea_room",
+    "bubble_tea_shop",
+    "bakery",
+    "macaron_shop",
+    "pretzel_shop",
+    "flatbread_shop"
+  ],
+  "excludedPrimary": {
+    "fast_food_restaurant": "fast food category separated from restaurants",
+    "bar": "bar / pub",
+    "cocktail_bar": "bar / pub",
+    "beer_bar": "bar / pub",
+    "pub": "bar / pub",
+    "sports_bar": "bar / pub",
+    "wine_bar": "bar / pub",
+    "dive_bar": "bar / pub",
+    "gay_bar": "bar / pub",
+    "hookah_bar": "bar / pub",
+    "speakeasy": "bar / pub",
+    "irish_pub": "bar / pub",
+    "hotel_bar": "bar / pub",
+    "tiki_bar": "bar / pub",
+    "internet_cafe": "not a food cafe",
+    "gastropub": "pub-like casual eatery",
+    "tapas_bar": "bar-like casual eatery",
+    "food_court": "food court",
+    "food_truck_stand": "food truck or stand",
+    "ice_cream_shop": "dessert, not cafe",
+    "dessert_shop": "dessert, not cafe",
+    "candy_store": "confectionery retail",
+    "smoothie_juice_bar": "juice bar, not cafe"
+  },
+  "extract": {
+    "files": 16,
+    "scannedFoodRows": 12444802,
+    "closedExcluded": 163206,
+    "lowConfidenceExcluded": 1702900,
+    "missingNameOrCoord": 0,
+    "fastFoodExcluded": 536390,
+    "barExcluded": 1247450,
+    "otherExcludedCategory": 0,
+    "keptRows": 8072513,
+    "brandPresent": 502626,
+    "brandWikidata": 53947,
+    "brandName": 502626,
+    "operatingStatus": {
+      "open": 2452521,
+      "(null)": 9829075,
+      "permanently_closed": 162932,
+      "temporarily_closed": 274
+    },
+    "sourceBefore": {
+      "meta": 5727431,
+      "Foursquare": 1483441,
+      "BrightQuery": 620770,
+      "Microsoft": 149430,
+      "AllThePlaces": 54314,
+      "Uberall": 20886,
+      "DAC": 11874,
+      "PinMeTo": 4086,
+      "Krick": 144,
+      "Birdeye": 86,
+      "RenderSEO": 51
+    },
+    "observedPrimary": {
+      "burger_restaurant": 156077,
+      "bakery": 514796,
+      "breakfast_and_brunch_restaurant": 77597,
+      "barbecue_restaurant": 129437,
+      "chicken_restaurant": 91421,
+      "texmex_restaurant": 8956,
+      "health_food_restaurant": 8283,
+      "brazilian_restaurant": 46214,
+      "buffet_restaurant": 35980,
+      "argentine_restaurant": 5319,
+      "chicken_wings_restaurant": 9054,
+      "vietnamese_restaurant": 45321,
+      "asian_fusion_restaurant": 13924,
+      "falafel_restaurant": 1884,
+      "south_indian_restaurant": 1547,
+      "ecuadorian_restaurant": 973,
+      "belgian_restaurant": 3183,
+      "pan_asian_restaurant": 2672,
+      "hong_kong_style_cafe": 1515,
+      "israeli_restaurant": 352,
+      "portuguese_restaurant": 10932,
+      "dominican_restaurant": 1134,
+      "scandinavian_restaurant": 2163,
+      "costa_rican_restaurant": 170,
+      "british_restaurant": 5453,
+      "north_indian_restaurant": 658,
+      "haitian_restaurant": 540,
+      "senegalese_restaurant": 81,
+      "irish_restaurant": 584,
+      "cambodian_restaurant": 900,
+      "australian_restaurant": 2860,
+      "brasserie": 4086,
+      "ukrainian_restaurant": 1068,
+      "canteen": 35,
+      "himalayan_restaurant": 209,
+      "bolivian_restaurant": 117,
+      "hunan_restaurant": 251,
+      "poutinerie_restaurant": 81,
+      "supper_club": 7,
+      "beijing_restaurant": 235,
+      "wok_restaurant": 275,
+      "paraguayan_restaurant": 62,
+      "iberian_restaurant": 38,
+      "haute_cuisine_restaurant": 113,
+      "fujian_restaurant": 95,
+      "surinamese_restaurant": 104,
+      "welsh_restaurant": 4,
+      "gujarati_restaurant": 29,
+      "wild_game_meats_restaurant": 1,
+      "pizza_restaurant": 464811,
+      "italian_restaurant": 226836,
+      "vegan_restaurant": 8067,
+      "cafeteria": 48363,
+      "bubble_tea_shop": 45771,
+      "steakhouse": 71607,
+      "diner": 103437,
+      "comfort_food_restaurant": 13957,
+      "theme_restaurant": 19244,
+      "live_and_raw_food_restaurant": 754,
+      "fish_and_chips_restaurant": 22717,
+      "thai_restaurant": 110920,
+      "peruvian_restaurant": 10085,
+      "soup_restaurant": 11862,
+      "german_restaurant": 29193,
+      "hawaiian_restaurant": 3654,
+      "venezuelan_restaurant": 1962,
+      "coffee_roastery": 3852,
+      "poke_restaurant": 5044,
+      "uruguayan_restaurant": 192,
+      "kosher_restaurant": 1597,
+      "molecular_gastronomy_restaurant": 359,
+      "indonesian_restaurant": 49901,
+      "empanada_restaurant": 572,
+      "salvadoran_restaurant": 2875,
+      "turkish_restaurant": 43121,
+      "swiss_restaurant": 2144,
+      "cheesesteak_restaurant": 525,
+      "polynesian_restaurant": 148,
+      "nepalese_restaurant": 2664,
+      "czech_restaurant": 1602,
+      "south_american_restaurant": 1016,
+      "pakistani_restaurant": 3716,
+      "pretzel_shop": 754,
+      "guatemalan_restaurant": 465,
+      "gluten_free_restaurant": 1397,
+      "sichuan_restaurant": 1244,
+      "nigerian_restaurant": 276,
+      "trinidadian_restaurant": 61,
+      "syrian_restaurant": 1443,
+      "dongbei_restaurant": 103,
+      "singaporean_restaurant": 1041,
+      "jewish_restaurant": 103,
+      "dog_cafe": 143,
+      "chilean_restaurant": 409,
+      "slovakian_restaurant": 105,
+      "pacific_rim_restaurant": 3,
+      "piadina_restaurant": 315,
+      "wrap_restaurant": 3,
+      "azerbaijani_restaurant": 99,
+      "fish_restaurant": 351,
+      "maltese_restaurant": 2,
+      "punjabi_restaurant": 87,
+      "eritrean_restaurant": 47,
+      "palestinian_restaurant": 8,
+      "lithuanian_restaurant": 4,
+      "shandong_restaurant": 29,
+      "hyderabadi_restaurant": 28,
+      "finnish_restaurant": 15,
+      "schnitzel_restaurant": 35,
+      "north_african_restaurant": 8,
+      "yemenite_restaurant": 3,
+      "central_european_restaurant": 5,
+      "caribbean_restaurant": 10050,
+      "pancake_house": 12125,
+      "middle_eastern_restaurant": 21923,
+      "bar_and_grill_restaurant": 91026,
+      "cafe": 772840,
+      "sushi_restaurant": 115066,
+      "latin_american_restaurant": 16795,
+      "nicaraguan_restaurant": 291,
+      "taco_restaurant": 40441,
+      "salad_bar": 13644,
+      "mediterranean_restaurant": 30422,
+      "cuban_restaurant": 3574,
+      "doner_kebab_restaurant": 31979,
+      "arabian_restaurant": 3133,
+      "american_restaurant": 86061,
+      "european_restaurant": 14728,
+      "bistro": 14724,
+      "asian_restaurant": 79634,
+      "colombian_restaurant": 3393,
+      "ramen_restaurant": 71210,
+      "indian_restaurant": 108592,
+      "lebanese_restaurant": 7973,
+      "russian_restaurant": 1794,
+      "cantonese_restaurant": 2152,
+      "austrian_restaurant": 2781,
+      "dumpling_restaurant": 3357,
+      "dim_sum_restaurant": 6416,
+      "sri_lankan_restaurant": 1492,
+      "burmese_restaurant": 714,
+      "ethiopian_restaurant": 1917,
+      "moroccan_restaurant": 3361,
+      "honduran_restaurant": 889,
+      "acai_bowls": 321,
+      "south_african_restaurant": 283,
+      "hungarian_restaurant": 1460,
+      "egyptian_restaurant": 1100,
+      "basque_restaurant": 843,
+      "uzbek_restaurant": 235,
+      "dutch_restaurant": 151,
+      "shanghainese_restaurant": 416,
+      "armenian_restaurant": 514,
+      "west_african_restaurant": 197,
+      "international_fusion_restaurant": 748,
+      "east_african_restaurant": 72,
+      "georgian_restaurant": 1480,
+      "central_american_restaurant": 13,
+      "kurdish_restaurant": 99,
+      "turkmen_restaurant": 20,
+      "algerian_restaurant": 58,
+      "south_asian_restaurant": 24,
+      "flatbread_shop": 12,
+      "danish_restaurant": 21,
+      "southeast_asian_restaurant": 27,
+      "norwegian_restaurant": 12,
+      "chettinad_restaurant": 32,
+      "bengali_restaurant": 57,
+      "rajasthani_restaurant": 27,
+      "restaurant": 1895457,
+      "seafood_restaurant": 158804,
+      "coffee_shop": 678635,
+      "french_restaurant": 71152,
+      "mexican_restaurant": 225488,
+      "japanese_restaurant": 381218,
+      "chinese_restaurant": 215591,
+      "southern_american_restaurant": 7201,
+      "vegetarian_restaurant": 25442,
+      "hot_dog_restaurant": 14267,
+      "korean_restaurant": 86710,
+      "tea_room": 63909,
+      "spanish_restaurant": 26238,
+      "persian_restaurant": 2866,
+      "greek_restaurant": 33645,
+      "animal_cafe": 687,
+      "fondue_restaurant": 2715,
+      "bangladeshi_restaurant": 1821,
+      "polish_restaurant": 3463,
+      "jamaican_restaurant": 2776,
+      "cajun_and_creole_restaurant": 5951,
+      "taiwanese_restaurant": 11333,
+      "puerto_rican_restaurant": 1343,
+      "canadian_restaurant": 1284,
+      "filipino_restaurant": 12099,
+      "waffle_restaurant": 616,
+      "soul_food": 3516,
+      "african_restaurant": 8202,
+      "afghani_restaurant": 2438,
+      "catalan_restaurant": 729,
+      "panamanian_restaurant": 197,
+      "malaysian_restaurant": 15738,
+      "eastern_european_restaurant": 4436,
+      "mongolian_restaurant": 830,
+      "belizean_restaurant": 6,
+      "halal_restaurant": 10986,
+      "indo_chinese_restaurant": 616,
+      "scottish_restaurant": 396,
+      "laotian_restaurant": 25,
+      "pop_up_restaurant": 91,
+      "macaron_shop": 53,
+      "serbo_croatian_restaurant": 96,
+      "cat_cafe": 66,
+      "xinjiang_restaurant": 114,
+      "diy_foods_restaurant": 51,
+      "meat_restaurant": 350,
+      "bulgarian_restaurant": 758,
+      "guamanian_restaurant": 1,
+      "romanian_restaurant": 799,
+      "tibetan_restaurant": 179,
+      "swedish_restaurant": 22,
+      "curry_sausage_restaurant": 1,
+      "tatar_restaurant": 115,
+      "kofta_restaurant": 27,
+      "nasi_restaurant": 1,
+      "belarusian_restaurant": 47,
+      "jiangsu_restaurant": 65,
+      "sundanese_restaurant": 183,
+      "rotisserie_chicken_restaurant": 5
+    }
+  },
+  "kinds": {
+    "restaurant": {
+      "candidates": 5989480,
+      "franchise": {
+        "input": 5989480,
+        "kept": 4590251,
+        "removed": {
+          "core_repeat": 1093005,
+          "brand_repeat": 275939,
+          "blocklist": 19138,
+          "brand_wikidata": 11147
+        },
+        "branchPatternRepeat2or3": 72209,
+        "brandFilled": 312152,
+        "brandFilledPct": 5.21,
+        "sourceBefore": {
+          "meta": 4183453,
+          "Microsoft": 118380,
+          "Foursquare": 1093509,
+          "BrightQuery": 555726,
+          "AllThePlaces": 11359,
+          "Uberall": 11983,
+          "PinMeTo": 3220,
+          "DAC": 11668,
+          "RenderSEO": 51,
+          "Birdeye": 84,
+          "Krick": 47
+        },
+        "sourceAfterFranchise": {
+          "meta": 3299782,
+          "Foursquare": 782027,
+          "Microsoft": 51767,
+          "BrightQuery": 451815,
+          "Uberall": 4283,
+          "PinMeTo": 216,
+          "DAC": 239,
+          "Birdeye": 17,
+          "RenderSEO": 2,
+          "AllThePlaces": 67,
+          "Krick": 36
+        }
+      },
+      "matchedCities": 3812,
+      "matchedPlaces": 3108112,
+      "assignment": {
+        "selected": 4264,
+        "citiesCovered": 3812,
+        "coveragePct": 89.4,
+        "confidenceRelaxed": 171,
+        "emptyCityCount": 452,
+        "emptyCitiesSample": [
+          {
+            "id": "cn-tianjin",
+            "nameEn": "Tianjin",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-tangshan",
+            "nameEn": "Tangshan",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-handan",
+            "nameEn": "Handan",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-xinxiang",
+            "nameEn": "Xinxiang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-nanyang",
+            "nameEn": "Nanyang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-xiangyang",
+            "nameEn": "Xiangyang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-baoji",
+            "nameEn": "Baoji",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-yulin",
+            "nameEn": "Yulin",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-fushun",
+            "nameEn": "Fushun",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-dezhou",
+            "nameEn": "Dezhou",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-liaocheng",
+            "nameEn": "Liaocheng",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-heze",
+            "nameEn": "Heze",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-quzhou",
+            "nameEn": "Quzhou",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-longyan",
+            "nameEn": "Longyan",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-sanming",
+            "nameEn": "Sanming",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-ningde",
+            "nameEn": "Ningde",
+            "isoA2": "CN"
+          },
+          {
+            "id": "gn-369004",
+            "nameEn": "Nyala",
+            "isoA2": "SD"
+          },
+          {
+            "id": "gn-1877449",
+            "nameEn": "Hamhung",
+            "isoA2": "KP"
+          },
+          {
+            "id": "gn-2312895",
+            "nameEn": "Mbandaka",
+            "isoA2": "CD"
+          },
+          {
+            "id": "gn-1873757",
+            "nameEn": "Namp'o",
+            "isoA2": "KP"
+          },
+          {
+            "id": "gn-2239862",
+            "nameEn": "Malanje",
+            "isoA2": "AO"
+          },
+          {
+            "id": "gn-343137",
+            "nameEn": "Awasa",
+            "isoA2": "ET"
+          },
+          {
+            "id": "gn-2235189",
+            "nameEn": "Bafoussam",
+            "isoA2": "CM"
+          },
+          {
+            "id": "gn-379062",
+            "nameEn": "Al Qadarif",
+            "isoA2": "SD"
+          },
+          {
+            "id": "gn-2451185",
+            "nameEn": "Sikasso",
+            "isoA2": "ML"
+          },
+          {
+            "id": "gn-1876373",
+            "nameEn": "Kaesong",
+            "isoA2": "KP"
+          },
+          {
+            "id": "gn-1866923",
+            "nameEn": "Wonsan",
+            "isoA2": "KP"
+          },
+          {
+            "id": "gn-2044757",
+            "nameEn": "Chongjin",
+            "isoA2": "KP"
+          },
+          {
+            "id": "gn-2437798",
+            "nameEn": "Zinder",
+            "isoA2": "NE"
+          },
+          {
+            "id": "gn-1870883",
+            "nameEn": "Sariwon-si",
+            "isoA2": "KP"
+          }
+        ]
+      },
+      "sourceBefore": {
+        "meta": 4183453,
+        "Microsoft": 118380,
+        "Foursquare": 1093509,
+        "BrightQuery": 555726,
+        "AllThePlaces": 11359,
+        "Uberall": 11983,
+        "PinMeTo": 3220,
+        "DAC": 11668,
+        "RenderSEO": 51,
+        "Birdeye": 84,
+        "Krick": 47
+      },
+      "sourceAfterFranchise": {
+        "meta": 3299782,
+        "Foursquare": 782027,
+        "Microsoft": 51767,
+        "BrightQuery": 451815,
+        "Uberall": 4283,
+        "PinMeTo": 216,
+        "DAC": 239,
+        "Birdeye": 17,
+        "RenderSEO": 2,
+        "AllThePlaces": 67,
+        "Krick": 36
+      },
+      "topCountries": [
+        [
+          "US",
+          235
+        ],
+        [
+          "IN",
+          224
+        ],
+        [
+          "CN",
+          176
+        ],
+        [
+          "RU",
+          130
+        ],
+        [
+          "BR",
+          115
+        ],
+        [
+          "JP",
+          113
+        ],
+        [
+          "ID",
+          104
+        ],
+        [
+          "TR",
+          82
+        ],
+        [
+          "DE",
+          79
+        ],
+        [
+          "TH",
+          75
+        ]
+      ],
+      "topCoreNames": [
+        [
+          "cortés asador",
+          2
+        ],
+        [
+          "la paloma restaurante",
+          2
+        ],
+        [
+          "modern nomads restaurant",
+          2
+        ],
+        [
+          "ribs & burgers",
+          2
+        ],
+        [
+          "vinsanto",
+          2
+        ],
+        [
+          "kassai fogadó",
+          2
+        ],
+        [
+          "cynthias chinese restaurant",
+          2
+        ],
+        [
+          "مطعم المكان al makan restaurant",
+          1
+        ],
+        [
+          "clarks steak house",
+          1
+        ],
+        [
+          "moonee valley legends",
+          1
+        ],
+        [
+          "mascot fresh kitchen",
+          1
+        ],
+        [
+          "taraz",
+          1
+        ],
+        [
+          "dukes refresher st lawrence",
+          1
+        ],
+        [
+          "trb hutong",
+          1
+        ],
+        [
+          "lai wan market",
+          1
+        ],
+        [
+          "mr & mrs bund seafood & steak house by paul pairet",
+          1
+        ],
+        [
+          "bus grill turkish steakhouse",
+          1
+        ],
+        [
+          "con tho",
+          1
+        ],
+        [
+          "wirtshaus zu den mainterrassen",
+          1
+        ],
+        [
+          "fayruz lebanese restaurant",
+          1
+        ]
+      ],
+      "blocklistResidual": [],
+      "samples": {
+        "kr-seoul": [
+          {
+            "id": "73e78484-1c6e-4e27-bd06-c6d6f154952e",
+            "name": "모우리",
+            "lat": 37.50996,
+            "lng": 127.02275,
+            "cat": "barbecue_restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "ef9b002d-c4ee-4434-99cb-f34c23b1b2fd",
+            "name": "Le Style Bar",
+            "lat": 37.56168,
+            "lng": 126.98934,
+            "cat": "restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ],
+        "kr-busan": [
+          {
+            "id": "3b36d07a-9bb8-4e10-b1df-13ce73acf34f",
+            "name": "바로해장",
+            "lat": 35.15057,
+            "lng": 129.11464,
+            "cat": "restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ],
+        "jp-tokyo": [
+          {
+            "id": "0d4101fc-c6ba-4da7-aef7-95d8f2b5bc50",
+            "name": "西新宿　とりほまれ",
+            "lat": 35.69149,
+            "lng": 139.69254,
+            "cat": "restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "d38d9c86-f3f5-468a-bb2b-9a917999c876",
+            "name": "フォルチェ",
+            "lat": 35.65806,
+            "lng": 139.69955,
+            "cat": "japanese_restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ],
+        "us-newyork": [
+          {
+            "id": "dfefd2c2-b1e4-44e8-a58d-2f07b287d645",
+            "name": "Ruddy and Dean",
+            "lat": 40.64405,
+            "lng": -74.07668,
+            "cat": "steakhouse",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "ac0335e3-c475-4753-9f63-7fba01225030",
+            "name": "Covacha",
+            "lat": 40.78093,
+            "lng": -73.97646,
+            "cat": "mexican_restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ],
+        "fr-paris": [
+          {
+            "id": "f29aa832-fbfa-426f-babd-fd08553fd8ac",
+            "name": "Le Hide",
+            "lat": 48.87626,
+            "lng": 2.29436,
+            "cat": "french_restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "0259ac50-c9c5-4612-b0cb-5c4e62e269b4",
+            "name": "Auberge De Venise",
+            "lat": 48.8418,
+            "lng": 2.32837,
+            "cat": "italian_restaurant",
+            "conf": 1.0,
+            "source": "BrightQuery"
+          }
+        ],
+        "cn-shanghai": [
+          {
+            "id": "dfa7cdaf-998f-4ad3-949e-4e914ce112e0",
+            "name": "Mr & Mrs Bund - Seafood & Steak House by Paul Pairet",
+            "lat": 31.24044,
+            "lng": 121.48551,
+            "cat": "french_restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "33269202-39c2-414e-b450-9e28d87bab51",
+            "name": "Cantina Agave",
+            "lat": 31.21917,
+            "lng": 121.44777,
+            "cat": "mexican_restaurant",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ]
+      }
+    },
+    "cafe": {
+      "candidates": 2083033,
+      "franchise": {
+        "input": 2083033,
+        "kept": 1538705,
+        "removed": {
+          "core_repeat": 355810,
+          "brand_repeat": 139301,
+          "blocklist": 6417,
+          "brand_wikidata": 42800
+        },
+        "branchPatternRepeat2or3": 24134,
+        "brandFilled": 190474,
+        "brandFilledPct": 9.14,
+        "sourceBefore": {
+          "Foursquare": 389932,
+          "meta": 1543978,
+          "Microsoft": 31050,
+          "AllThePlaces": 42955,
+          "Uberall": 8903,
+          "BrightQuery": 65044,
+          "Birdeye": 2,
+          "DAC": 206,
+          "PinMeTo": 866,
+          "Krick": 97
+        },
+        "sourceAfterFranchise": {
+          "Foursquare": 272991,
+          "meta": 1200795,
+          "Microsoft": 12842,
+          "Uberall": 888,
+          "BrightQuery": 50931,
+          "DAC": 34,
+          "PinMeTo": 52,
+          "AllThePlaces": 97,
+          "Krick": 75
+        }
+      },
+      "matchedCities": 3602,
+      "matchedPlaces": 1037263,
+      "assignment": {
+        "selected": 4264,
+        "citiesCovered": 3602,
+        "coveragePct": 84.47,
+        "confidenceRelaxed": 227,
+        "emptyCityCount": 662,
+        "emptyCitiesSample": [
+          {
+            "id": "cn-tianjin",
+            "nameEn": "Tianjin",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-jiaxing",
+            "nameEn": "Jiaxing",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-baoding",
+            "nameEn": "Baoding",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-tangshan",
+            "nameEn": "Tangshan",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-weihai",
+            "nameEn": "Weihai",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-zibo",
+            "nameEn": "Zibo",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-linyi",
+            "nameEn": "Linyi",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-lianyungang",
+            "nameEn": "Lianyungang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cd-mbuji-mayi",
+            "nameEn": "Mbuji-Mayi",
+            "isoA2": "CD"
+          },
+          {
+            "id": "et-dire-dawa",
+            "nameEn": "Dire Dawa",
+            "isoA2": "ET"
+          },
+          {
+            "id": "cn-baotou",
+            "nameEn": "Baotou",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-handan",
+            "nameEn": "Handan",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-anyang",
+            "nameEn": "Anyang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-xinxiang",
+            "nameEn": "Xinxiang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-kaifeng",
+            "nameEn": "Kaifeng",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-nanyang",
+            "nameEn": "Nanyang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-xiangyang",
+            "nameEn": "Xiangyang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-yueyang",
+            "nameEn": "Yueyang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-zhuzhou",
+            "nameEn": "Zhuzhou",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-ganzhou",
+            "nameEn": "Ganzhou",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-zunyi",
+            "nameEn": "Zunyi",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-mianyang",
+            "nameEn": "Mianyang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-yibin",
+            "nameEn": "Yibin",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-baoji",
+            "nameEn": "Baoji",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-yulin",
+            "nameEn": "Yulin",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-jiamusi",
+            "nameEn": "Jiamusi",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-mudanjiang",
+            "nameEn": "Mudanjiang",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-jilin-city",
+            "nameEn": "Jilin City",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-anshan",
+            "nameEn": "Anshan",
+            "isoA2": "CN"
+          },
+          {
+            "id": "cn-fushun",
+            "nameEn": "Fushun",
+            "isoA2": "CN"
+          }
+        ]
+      },
+      "sourceBefore": {
+        "Foursquare": 389932,
+        "meta": 1543978,
+        "Microsoft": 31050,
+        "AllThePlaces": 42955,
+        "Uberall": 8903,
+        "BrightQuery": 65044,
+        "Birdeye": 2,
+        "DAC": 206,
+        "PinMeTo": 866,
+        "Krick": 97
+      },
+      "sourceAfterFranchise": {
+        "Foursquare": 272991,
+        "meta": 1200795,
+        "Microsoft": 12842,
+        "Uberall": 888,
+        "BrightQuery": 50931,
+        "DAC": 34,
+        "PinMeTo": 52,
+        "AllThePlaces": 97,
+        "Krick": 75
+      },
+      "topCountries": [
+        [
+          "US",
+          235
+        ],
+        [
+          "IN",
+          222
+        ],
+        [
+          "BR",
+          142
+        ],
+        [
+          "RU",
+          131
+        ],
+        [
+          "CN",
+          123
+        ],
+        [
+          "JP",
+          113
+        ],
+        [
+          "TR",
+          106
+        ],
+        [
+          "ID",
+          104
+        ],
+        [
+          "DE",
+          86
+        ],
+        [
+          "MX",
+          81
+        ]
+      ],
+      "topCoreNames": [
+        [
+          "bird and blend tea co",
+          2
+        ],
+        [
+          "bread cafe",
+          2
+        ],
+        [
+          "la gaufrette",
+          1
+        ],
+        [
+          "el ateneo",
+          1
+        ],
+        [
+          "west beach pavilion",
+          1
+        ],
+        [
+          "bp bankstown",
+          1
+        ],
+        [
+          "padaria luar do grajaú",
+          1
+        ],
+        [
+          "kofi & co",
+          1
+        ],
+        [
+          "phipps bakery cafe",
+          1
+        ],
+        [
+          "lush",
+          1
+        ],
+        [
+          "lock chuck",
+          1
+        ],
+        [
+          "sunflour shanghai",
+          1
+        ],
+        [
+          "星美乐",
+          1
+        ],
+        [
+          "tudo bubble tea",
+          1
+        ],
+        [
+          "metropol am dom",
+          1
+        ],
+        [
+          "shishἂkana",
+          1
+        ],
+        [
+          "boconó specialty coffee",
+          1
+        ],
+        [
+          "steel cyclewear and coffee shop",
+          1
+        ],
+        [
+          "scandinavian kitchen",
+          1
+        ],
+        [
+          "hijol cafe",
+          1
+        ]
+      ],
+      "blocklistResidual": [],
+      "samples": {
+        "kr-seoul": [
+          {
+            "id": "b6bb9d32-4760-4ccd-8a3d-fa641edb03b1",
+            "name": "Namusairo Coffee",
+            "lat": 37.57464,
+            "lng": 126.97092,
+            "cat": "cafe",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "9b043a0f-47bf-454b-a34c-2c4236d6f268",
+            "name": "Pont Cafe",
+            "lat": 37.52574,
+            "lng": 126.96284,
+            "cat": "cafe",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ],
+        "kr-busan": [
+          {
+            "id": "fe0e7245-141c-4712-b364-e97e37f27b84",
+            "name": "Cafe Haeundae 1994",
+            "lat": 35.16327,
+            "lng": 129.15852,
+            "cat": "cafe",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ],
+        "jp-tokyo": [
+          {
+            "id": "a07b64e5-daf0-47d6-b0a7-1dab039363ae",
+            "name": "DEAN & DELUCA カフェ 六本木",
+            "lat": 35.66547,
+            "lng": 139.7307,
+            "cat": "cafe",
+            "conf": 1.0,
+            "source": "Uberall"
+          },
+          {
+            "id": "e037a189-136c-4f18-beec-93297e2fe0cc",
+            "name": "DEAN & DELUCA カフェ 虎ノ門ヒルズ",
+            "lat": 35.66703,
+            "lng": 139.74911,
+            "cat": "cafe",
+            "conf": 1.0,
+            "source": "Uberall"
+          }
+        ],
+        "us-newyork": [
+          {
+            "id": "9d03a7cb-47ab-4f65-b59a-6463541378e1",
+            "name": "Eli's Market",
+            "lat": 40.77502,
+            "lng": -73.9565,
+            "cat": "bakery",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "d4d7427c-5d2c-4e86-8bd7-22c9c18c6ef5",
+            "name": "Abu's Homestyle Bakery",
+            "lat": 40.68059,
+            "lng": -73.95371,
+            "cat": "bakery",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ],
+        "fr-paris": [
+          {
+            "id": "5176d1b2-927c-468a-a4dd-152c764333d5",
+            "name": "Steel Cyclewear and Coffee Shop",
+            "lat": 48.86811,
+            "lng": 2.37388,
+            "cat": "cafe",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "40adfdef-07b3-484b-b372-8bdad1c2b1d3",
+            "name": "Le Café Marly",
+            "lat": 48.86187,
+            "lng": 2.33612,
+            "cat": "cafe",
+            "conf": 1.0,
+            "source": "meta"
+          }
+        ],
+        "cn-shanghai": [
+          {
+            "id": "d50fdf16-043d-4ef1-8322-fea890dec2db",
+            "name": "Sunflour, Shanghai",
+            "lat": 31.21518,
+            "lng": 121.43588,
+            "cat": "cafe",
+            "conf": 1.0,
+            "source": "meta"
+          },
+          {
+            "id": "ad6b65a2-6c4c-4226-8aaf-79f13fc7c205",
+            "name": "Boom Boom Bagels",
+            "lat": 31.21703,
+            "lng": 121.44267,
+            "cat": "coffee_shop",
+            "conf": 0.99,
+            "source": "meta"
+          }
+        ]
+      }
+    }
+  },
+  "crossIdOverlap": 0,
+  "ledgerIdsLoaded": 0,
+  "outputs": {
+    "restaurants": {
+      "path": "D:\\globe-sandbox\\public\\data\\overture-restaurants-tier1.json",
+      "bytes": 528274,
+      "kb": 515.9,
+      "mb": 0.504,
+      "gzipKb": 243.3
+    },
+    "cafes": {
+      "path": "D:\\globe-sandbox\\public\\data\\overture-cafes-tier1.json",
+      "bytes": 488278,
+      "kb": 476.8,
+      "mb": 0.466,
+      "gzipKb": 234.9
+    }
+  }
+}

@@ -9,7 +9,15 @@ import authStyles from "./AuthSheet.module.css";
 import styles from "./PlaceInfoCard.module.css";
 
 /** Screen position of the tapped dot, captured once when the card opens. */
-export type PlaceAnchor = { node: PlaceNode; x: number; y: number };
+export type PlaceAnchor = {
+  node: PlaceNode;
+  x: number;
+  y: number;
+  /** Precomputed route for an empty-land tap. City, airport, cafe, and restaurant cards omit this. */
+  routeOverride?: RouteEstimate;
+  coordText?: string;
+  routeNote?: string;
+};
 type RouteListener = (anchor: PlaceAnchor, steps: RouteStep[] | null) => void;
 
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -128,12 +136,16 @@ export default function PlaceInfoCard({
   const [pos, setPos] = useState<Placement | null>(null);
   const [expanded, setExpanded] = useState(false);
   // Fixed for this opening; borders that finish loading later apply the next time.
-  const [route, setRoute] = useState<RouteEstimate>(() => estimateRoute(self, anchor.node, getRouteData()));
+  const [route, setRoute] = useState<RouteEstimate>(() => anchor.routeOverride ?? estimateRoute(self, anchor.node, getRouteData()));
   const hasSelf = !!self;
   const routeSelf = useRef(self);
 
   useEffect(() => {
     preloadRouteData();
+    if (anchor.routeOverride) {
+      setRoute(anchor.routeOverride);
+      return;
+    }
     if (routeSelf.current !== self) {
       routeSelf.current = self;
       setRoute(estimateRoute(self, anchor.node, getRouteData()));
@@ -249,6 +261,7 @@ export default function PlaceInfoCard({
             ×
           </button>
         </div>
+        {anchor.coordText ? <p className={styles.coord}>{anchor.coordText}</p> : null}
         <p className={styles.line}>
           <span className={styles.time}>{info.localTime}</span>
           {info.isApproxTime && <span className={styles.approx}>근사</span>}
@@ -296,7 +309,7 @@ export default function PlaceInfoCard({
                   })}
                 </ol>
                 {route.notes
-                  .filter((note) => note && !route.steps.some((s) => s.note?.includes(note)))
+                  .filter((note) => note && !route.steps.some((s) => s.note?.includes(note)) && !(anchor.routeNote && anchor.routeNote.includes(note)))
                   .map((note) => (
                     <p key={note} className={styles.routeNote}>{note}</p>
                   ))}
@@ -309,6 +322,7 @@ export default function PlaceInfoCard({
             <p className={styles.routeEmpty}>{route.summary}</p>
           )}
         </div>
+        {anchor.routeNote ? <p className={styles.coordNote}>{anchor.routeNote}</p> : null}
       </div>
     </>
   );

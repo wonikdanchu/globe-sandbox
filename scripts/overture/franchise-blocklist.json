@@ -1,0 +1,412 @@
+{
+  "notes": "Editable franchise blocklist for the Overture Places extractor. Add or remove aliases freely. Matching is case-insensitive after name normalization. Latin aliases of 4 characters or fewer use word boundaries. Aliases listed in shortAliasRules need extra context so short words do not match unrelated independent shops.",
+  "groups": [
+    {
+      "id": "starbucks",
+      "aliases": ["starbucks", "스타벅스", "スターバックス", "星巴克", "starbucks coffee", "스타벅스커피"]
+    },
+    {
+      "id": "dunkin",
+      "aliases": ["dunkin", "dunkin donuts", "dunkin'", "던킨", "던킨도너츠", "던킨 도너츠"]
+    },
+    {
+      "id": "tim-hortons",
+      "aliases": ["tim hortons", "timhortons", "팀홀튼", "팀 홀튼"]
+    },
+    {
+      "id": "costa-coffee",
+      "aliases": ["costa coffee", "costa", "코스타커피", "코스타 커피"]
+    },
+    {
+      "id": "caffe-nero",
+      "aliases": ["caffe nero", "caffè nero", "cafe nero", "카페네로"]
+    },
+    {
+      "id": "pret-a-manger",
+      "aliases": ["pret a manger", "pret-a-manger", "프레타망제"]
+    },
+    {
+      "id": "peets-coffee",
+      "aliases": ["peets coffee", "peet's coffee", "peet's", "피츠커피", "피츠 커피"]
+    },
+    {
+      "id": "coffee-bean",
+      "aliases": ["coffee bean", "the coffee bean", "coffee bean and tea leaf", "커피빈", "커피빈코리아"]
+    },
+    {
+      "id": "blue-bottle",
+      "aliases": ["blue bottle", "blue bottle coffee", "블루보틀", "블루보틀커피"]
+    },
+    {
+      "id": "arabica",
+      "aliases": ["% arabica", "%arabica", "percent arabica", "아라비카커피", "% 아라비카", "아라비카 %"]
+    },
+    {
+      "id": "luckin",
+      "aliases": ["luckin coffee", "luckin", "瑞幸咖啡", "瑞幸", "루킨커피", "루이싱"]
+    },
+    {
+      "id": "cotti",
+      "aliases": ["cotti coffee", "cotti", "库迪咖啡", "庫迪咖啡", "코티커피"]
+    },
+    {
+      "id": "tullys",
+      "aliases": ["tullys coffee", "tully's coffee", "tully's", "タリーズ", "탈리스커피", "털리스"]
+    },
+    {
+      "id": "doutor",
+      "aliases": ["doutor", "doutor coffee", "ドトール", "ドトールコーヒー", "도토루", "도토루커피"]
+    },
+    {
+      "id": "komeda",
+      "aliases": ["komeda", "komeda coffee", "komeda's coffee", "コメダ", "コメダ珈琲", "코메다", "코메다커피"]
+    },
+    {
+      "id": "paul-bakery",
+      "aliases": ["paul bakery", "boulangerie paul", "maison paul", "폴베이커리", "폴 베이커리"]
+    },
+    {
+      "id": "krispy-kreme",
+      "aliases": ["krispy kreme", "크리스피크림", "크리스피 크림", "クリスピー・クリーム"]
+    },
+    {
+      "id": "baskin-robbins",
+      "aliases": ["baskin robbins", "baskin-robbins", "배스킨라빈스", "배스킨 라빈스", "베스킨라빈스", "サーティワン"]
+    },
+    {
+      "id": "gong-cha",
+      "aliases": ["gong cha", "gongcha", "공차", "ゴンチャ", "貢茶"]
+    },
+    {
+      "id": "mcdonalds",
+      "aliases": ["mcdonalds", "mcdonald's", "macdonalds", "맥도날드", "맥도널드", "マクドナルド", "麦当劳", "麥當勞"]
+    },
+    {
+      "id": "burger-king",
+      "aliases": ["burger king", "버거킹", "バーガーキング", "汉堡王"]
+    },
+    {
+      "id": "kfc",
+      "aliases": ["kfc", "kentucky fried chicken", "케이에프씨", "ケンタッキー", "肯德基"]
+    },
+    {
+      "id": "subway",
+      "aliases": ["subway", "써브웨이", "서브웨이", "サブウェイ"]
+    },
+    {
+      "id": "dominos",
+      "aliases": ["dominos", "domino's", "domino's pizza", "도미노피자", "도미노 피자", "ドミノピザ"]
+    },
+    {
+      "id": "pizza-hut",
+      "aliases": ["pizza hut", "피자헛", "ピザハット", "必胜客"]
+    },
+    {
+      "id": "papa-johns",
+      "aliases": ["papa johns", "papa john's", "파파존스", "파파존스피자"]
+    },
+    {
+      "id": "wendys",
+      "aliases": ["wendys", "wendy's", "웬디스", "ウェンディーズ"]
+    },
+    {
+      "id": "taco-bell",
+      "aliases": ["taco bell", "타코벨", "タコベル"]
+    },
+    {
+      "id": "chipotle",
+      "aliases": ["chipotle", "chipotle mexican grill", "치폴레"]
+    },
+    {
+      "id": "five-guys",
+      "aliases": ["five guys", "파이브가이즈", "파이브 가이즈"]
+    },
+    {
+      "id": "shake-shack",
+      "aliases": ["shake shack", "쉐이크쉑", "쉑쉑", "シェイクシャック"]
+    },
+    {
+      "id": "popeyes",
+      "aliases": ["popeyes", "popeyes louisiana kitchen", "파파이스", "뽀빠이즈"]
+    },
+    {
+      "id": "panda-express",
+      "aliases": ["panda express", "판다익스프레스", "판다 익스프레스"]
+    },
+    {
+      "id": "nandos",
+      "aliases": ["nandos", "nando's", "난도스"]
+    },
+    {
+      "id": "dennys",
+      "aliases": ["dennys", "denny's", "데니스", "デニーズ"]
+    },
+    {
+      "id": "applebees",
+      "aliases": ["applebees", "applebee's", "애플비스"]
+    },
+    {
+      "id": "chilis",
+      "aliases": ["chilis", "chili's", "chilis grill", "칠리스"]
+    },
+    {
+      "id": "outback",
+      "aliases": ["outback steakhouse", "outback", "아웃백", "아웃백스테이크하우스"]
+    },
+    {
+      "id": "tgi-fridays",
+      "aliases": ["tgi fridays", "tgi friday's", "tgif", "티지아이", "프라이데이스"]
+    },
+    {
+      "id": "haidilao",
+      "aliases": ["haidilao", "hai di lao", "하이디라오", "海底捞", "海底撈"]
+    },
+    {
+      "id": "yoshinoya",
+      "aliases": ["yoshinoya", "吉野家", "요시노야"]
+    },
+    {
+      "id": "sukiya",
+      "aliases": ["sukiya", "すき家", "스키야"]
+    },
+    {
+      "id": "matsuya",
+      "aliases": ["matsuya", "松屋", "마츠야"]
+    },
+    {
+      "id": "coco-ichibanya",
+      "aliases": ["coco ichibanya", "cocoichi", "coco壱番屋", "ココイチ", "코코이찌방야", "코코이치"]
+    },
+    {
+      "id": "saizeriya",
+      "aliases": ["saizeriya", "サイゼリヤ", "사이제리야"]
+    },
+    {
+      "id": "marugame",
+      "aliases": ["marugame", "marugame udon", "丸亀製麺", "마루가메", "마루가메제면"]
+    },
+    {
+      "id": "jollibee",
+      "aliases": ["jollibee", "졸리비"]
+    },
+    {
+      "id": "mega-coffee",
+      "aliases": ["mega mgc coffee", "mega coffee", "메가mgc커피", "메가커피", "메가엠지씨커피", "메가mgc"]
+    },
+    {
+      "id": "compose-coffee",
+      "aliases": ["compose coffee", "compose", "컴포즈커피", "컴포즈 커피"]
+    },
+    {
+      "id": "paiks-coffee",
+      "aliases": ["paiks coffee", "paik's coffee", "빽다방", "빽다방커피"]
+    },
+    {
+      "id": "twosome",
+      "aliases": ["twosome place", "a twosome place", "twosome", "투썸플레이스", "투썸 플레이스", "투썸"]
+    },
+    {
+      "id": "ediya",
+      "aliases": ["ediya", "ediya coffee", "이디야", "이디야커피", "이디야 커피"]
+    },
+    {
+      "id": "hollys",
+      "aliases": ["hollys", "hollys coffee", "할리스", "할리스커피", "할리스 커피"]
+    },
+    {
+      "id": "angel-in-us",
+      "aliases": ["angel-in-us", "angel in us", "angelinus", "엔제리너스", "엔젤리너스"]
+    },
+    {
+      "id": "tom-n-toms",
+      "aliases": ["tom n toms", "tom n tom's", "tom and toms", "탐앤탐스", "탐앤탐스커피"]
+    },
+    {
+      "id": "paul-bassett",
+      "aliases": ["paul bassett", "폴바셋", "폴 바셋"]
+    },
+    {
+      "id": "paris-baguette",
+      "aliases": ["paris baguette", "파리바게뜨", "파리바게트", "パリバゲット"]
+    },
+    {
+      "id": "tous-les-jours",
+      "aliases": ["tous les jours", "뚜레쥬르", "뚜레주르"]
+    },
+    {
+      "id": "the-venti",
+      "aliases": ["the venti", "theventi", "더벤티"]
+    },
+    {
+      "id": "mammoth-coffee",
+      "aliases": ["mammoth coffee", "mammoth express", "매머드커피", "매머드 커피", "매머드익스프레스"]
+    },
+    {
+      "id": "sulbing",
+      "aliases": ["sulbing", "설빙"]
+    },
+    {
+      "id": "lotteria",
+      "aliases": ["lotteria", "롯데리아", "ロッテリア"]
+    },
+    {
+      "id": "moms-touch",
+      "aliases": ["moms touch", "mom's touch", "맘스터치"]
+    },
+    {
+      "id": "nobrand-burger",
+      "aliases": ["nobrand burger", "no brand burger", "노브랜드버거", "노브랜드 버거"]
+    },
+    {
+      "id": "hongkong-banjum",
+      "aliases": ["hongkong banjum", "hong kong banjum", "홍콩반점"]
+    },
+    {
+      "id": "saemaeul",
+      "aliases": ["saemaeul sikdang", "saemaul restaurant", "새마을식당"]
+    },
+    {
+      "id": "bonjuk",
+      "aliases": ["bonjuk", "본죽"]
+    },
+    {
+      "id": "gimbap-cheonguk",
+      "aliases": ["gimbap cheonguk", "kimbap heaven", "김밥천국"]
+    },
+    {
+      "id": "kyochon",
+      "aliases": ["kyochon", "kyochon chicken", "교촌치킨", "교촌"]
+    },
+    {
+      "id": "bbq-chicken",
+      "aliases": ["bbq치킨", "bbq chicken", "bbq olive", "비비큐", "비비큐치킨", "bbq올리브"]
+    },
+    {
+      "id": "bhc",
+      "aliases": ["bhc치킨", "bhc chicken", "bhc"]
+    },
+    {
+      "id": "goobne",
+      "aliases": ["goobne", "굽네치킨", "굽네"]
+    },
+    {
+      "id": "nene",
+      "aliases": ["nene chicken", "네네치킨", "네네"]
+    },
+    {
+      "id": "myeongrang",
+      "aliases": ["myeongrang hotdog", "명랑핫도그", "명랑시대쌀핫도그", "명랑핫도그"]
+    },
+    {
+      "id": "sinjeon",
+      "aliases": ["sinjeon tteokbokki", "신전떡볶이", "신전"]
+    },
+    {
+      "id": "yupdduk",
+      "aliases": ["yupdduk", "엽기떡볶이", "동대문엽기떡볶이"]
+    },
+    {
+      "id": "ashley",
+      "aliases": ["ashley queens", "ashley", "애슐리", "애슐리퀸즈"]
+    },
+    {
+      "id": "vips",
+      "aliases": ["vips", "빕스"]
+    },
+    {
+      "id": "koo-koo",
+      "aliases": ["kuukuu", "koo koo", "쿠우쿠우"]
+    },
+    {
+      "id": "hansot",
+      "aliases": ["hansot", "한솥도시락", "한솥"]
+    },
+    {
+      "id": "pascal",
+      "aliases": ["pascucci", "파스쿠찌"]
+    },
+    {
+      "id": "coffee-bay",
+      "aliases": ["coffee bay", "커피베이"]
+    },
+    {
+      "id": "yogerpresso",
+      "aliases": ["yogerpresso", "요거프레소"]
+    },
+    {
+      "id": "ediya-extra-local",
+      "aliases": ["the liter", "더리터", "ten percent coffee", "텐퍼센트", "텐퍼센트커피", "hasamdong", "하삼동커피", "gamsung coffee", "감성커피"]
+    },
+    {
+      "id": "korean-chicken-more",
+      "aliases": ["cheogajip", "처갓집양념치킨", "처갓집", "pelicana", "페리카나", "mexicana chicken", "멕시카나", "60gye", "60계치킨", "자담치킨", "호식이두마리치킨", "또래오래"]
+    },
+    {
+      "id": "korean-food-more",
+      "aliases": ["김가네", "고봉민김밥", "바르다김선생", "죠스떡볶이", "청년다방", "두끼", "이삭토스트", "미스터피자", "피자스쿨", "본도시락", "역전우동", "유가네닭갈비", "프랭크버거"]
+    },
+    {
+      "id": "japan-more",
+      "aliases": ["mos burger", "モスバーガー", "모스버거", "gusto", "ガスト", "sushiro", "スシロー", "kura sushi", "くら寿司", "kappa sushi", "かっぱ寿司", "hamazushi", "はま寿司", "hidakaya", "日高屋", "ohsho", "餃子の王将", "ringer hut", "リンガーハット", "saint marc", "サンマルクカフェ", "pronto", "プロント", "veloce", "ベローチェ", "hoshino coffee", "星乃珈琲", "ビッグボーイ", "big boy", "ココス", "cocos", "ジョリーパスタ", "jolly pasta", "上島珈琲", "ueshima coffee", "beck's coffee", "becks coffee", "びっくりドンキー", "サイゼリヤ", "なか卯", "nakau", "久兵衛屋", "かつ庵", "オリーブの丘"]
+    },
+    {
+      "id": "australia-bakery-more",
+      "aliases": ["bakers delight", "muffin break"]
+    },
+    {
+      "id": "china-more",
+      "aliases": ["必胜客", "肯德基", "麦当劳"]
+    }
+  ],
+  "shortAliasRules": {
+    "paul": {
+      "mode": "word",
+      "requireAny": ["bakery", "boulangerie", "boulanger", "patisserie", "pastry", "cafe", "coffee", "빵", "베이커리", "불랑제리"]
+    },
+    "bbq": {
+      "mode": "word",
+      "requireAny": ["chicken", "치킨", "olive", "올리브", "비비큐"]
+    },
+    "costa": {
+      "mode": "word",
+      "requireAny": ["coffee", "커피"]
+    },
+    "compose": {
+      "mode": "word",
+      "requireAny": ["coffee", "커피", "cafe", "카페"]
+    },
+    "ashley": {
+      "mode": "word",
+      "requireAny": ["queens", "퀸즈", "salad", "뷔페", "애슐리"]
+    },
+    "nene": {
+      "mode": "word",
+      "requireAny": ["chicken", "치킨"]
+    },
+    "sinjeon": {
+      "mode": "contains",
+      "token": "신전",
+      "requireAny": ["떡볶이", "tteok"]
+    },
+    "한솥": {
+      "mode": "contains",
+      "token": "한솥",
+      "requireAny": ["도시락", "hansot"]
+    },
+    "네네": {
+      "mode": "contains",
+      "token": "네네",
+      "requireAny": ["치킨", "chicken"]
+    },
+    "굽네": {
+      "mode": "contains",
+      "token": "굽네",
+      "requireAny": ["치킨", "chicken"]
+    },
+    "교촌": {
+      "mode": "contains",
+      "token": "교촌",
+      "requireAny": ["치킨", "chicken"]
+    }
+  }
+}
